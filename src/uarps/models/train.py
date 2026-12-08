@@ -19,8 +19,9 @@ def group_of(feature: str) -> str:
     return feature.split("_", 1)[0]
 
 
-def features_without(store: FeatureStore, drop_groups: list[str] | None = None,
-                     drop: list[str] | None = None) -> list[str]:
+def features_without(
+    store: FeatureStore, drop_groups: list[str] | None = None, drop: list[str] | None = None
+) -> list[str]:
     drop_groups = drop_groups or []
     drop = drop or []
     return [f for f in store.features if group_of(f) not in drop_groups and f not in drop]
@@ -38,8 +39,9 @@ class Sample:
     features: list[str] = field(default_factory=list)
 
 
-def subsample_rows(store: FeatureStore, year: int, beta: float, seed: int,
-                   cell_mask: np.ndarray | None = None) -> np.ndarray:
+def subsample_rows(
+    store: FeatureStore, year: int, beta: float, seed: int, cell_mask: np.ndarray | None = None
+) -> np.ndarray:
     """All positive rows and a random share ``beta`` of negative rows of one year."""
     y = store.y(year)
     rng = np.random.default_rng(seed + year)
@@ -49,8 +51,14 @@ def subsample_rows(store: FeatureStore, year: int, beta: float, seed: int,
     return np.flatnonzero(keep)
 
 
-def load_sample(store: FeatureStore, years: list[int], beta: float, features: list[str],
-                seed: int = 42, cell_mask: np.ndarray | None = None) -> Sample:
+def load_sample(
+    store: FeatureStore,
+    years: list[int],
+    beta: float,
+    features: list[str],
+    seed: int = 42,
+    cell_mask: np.ndarray | None = None,
+) -> Sample:
     Xs, ys, yrs, rows = [], [], [], []
     for yr in years:
         idx = subsample_rows(store, yr, beta, seed, cell_mask)
@@ -58,12 +66,23 @@ def load_sample(store: FeatureStore, years: list[int], beta: float, features: li
         ys.append(store.y(yr)[idx])
         yrs.append(np.full(len(idx), yr, dtype=np.int16))
         rows.append(idx)
-    return Sample(np.concatenate(Xs), np.concatenate(ys).astype(np.float32),
-                  np.concatenate(yrs), np.concatenate(rows), features)
+    return Sample(
+        np.concatenate(Xs),
+        np.concatenate(ys).astype(np.float32),
+        np.concatenate(yrs),
+        np.concatenate(rows),
+        features,
+    )
 
 
-def predict_year(predict_fn, store: FeatureStore, year: int, features: list[str],
-                 chunk: int = 600_000, cell_mask: np.ndarray | None = None) -> np.ndarray:
+def predict_year(
+    predict_fn,
+    store: FeatureStore,
+    year: int,
+    features: list[str],
+    chunk: int = 600_000,
+    cell_mask: np.ndarray | None = None,
+) -> np.ndarray:
     """Predict every row of a year in chunks; rows outside ``cell_mask`` get NaN."""
     n = store.n_rows(year)
     out = np.empty(n, dtype=np.float32)
@@ -78,20 +97,39 @@ def predict_year(predict_fn, store: FeatureStore, year: int, features: list[str]
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
-def lgbm_fit(train: Sample, valid: Sample | None, params: dict, pos_weight: float,
-             num_boost_round: int = 3000, objective=None, verbose: bool = False):
+def lgbm_fit(
+    train: Sample,
+    valid: Sample | None,
+    params: dict,
+    pos_weight: float,
+    num_boost_round: int = 3000,
+    objective=None,
+    verbose: bool = False,
+):
     import lightgbm as lgb
 
     w = np.where(train.y == 1, pos_weight, 1.0).astype(np.float32)
-    p = {"objective": "binary", "verbosity": -1, "num_threads": 2, "seed": 42,
-         "feature_pre_filter": False, **params}
+    p = {
+        "objective": "binary",
+        "verbosity": -1,
+        "num_threads": 2,
+        "seed": 42,
+        "feature_pre_filter": False,
+        **params,
+    }
     init = None
     if objective is not None:
         p["objective"] = objective
         base = float(np.average(train.y, weights=w))
         init = np.full(len(train.y), np.log(base / (1 - base)))
-    dtrain = lgb.Dataset(train.X, train.y, weight=w, init_score=init,
-                         feature_name=train.features, free_raw_data=False)
+    dtrain = lgb.Dataset(
+        train.X,
+        train.y,
+        weight=w,
+        init_score=init,
+        feature_name=train.features,
+        free_raw_data=False,
+    )
     callbacks = [lgb.log_evaluation(200 if verbose else 0)]
     valid_sets = []
     if valid is not None:
@@ -107,8 +145,15 @@ def lgbm_fit(train: Sample, valid: Sample | None, params: dict, pos_weight: floa
 
                 return "ap", average_precision_score(ds.get_label(), preds), True
 
-            return _train_lgb(p, dtrain, num_boost_round, valid_sets, callbacks, ap_metric,
-                              init_offset=float(init[0]))
+            return _train_lgb(
+                p,
+                dtrain,
+                num_boost_round,
+                valid_sets,
+                callbacks,
+                ap_metric,
+                init_offset=float(init[0]),
+            )
         p.setdefault("metric", "average_precision")
     return _train_lgb(p, dtrain, num_boost_round, valid_sets, callbacks, None, None)
 
@@ -116,8 +161,14 @@ def lgbm_fit(train: Sample, valid: Sample | None, params: dict, pos_weight: floa
 def _train_lgb(params, dtrain, rounds, valid_sets, callbacks, feval, init_offset):
     import lightgbm as lgb
 
-    booster = lgb.train(params, dtrain, num_boost_round=rounds, valid_sets=valid_sets,
-                        feval=feval, callbacks=callbacks)
+    booster = lgb.train(
+        params,
+        dtrain,
+        num_boost_round=rounds,
+        valid_sets=valid_sets,
+        feval=feval,
+        callbacks=callbacks,
+    )
     booster.init_offset = init_offset
     return booster
 
@@ -159,10 +210,17 @@ def xgb_fit(train: Sample, valid: Sample, params: dict, rounds: int = 3000):
 
     dtrain = xgb.DMatrix(train.X, label=train.y, feature_names=train.features)
     dvalid = xgb.DMatrix(valid.X, label=valid.y, feature_names=train.features)
-    p = {"objective": "binary:logistic", "eval_metric": "aucpr", "tree_method": "hist",
-         "nthread": 2, "seed": 42, **params}
-    return xgb.train(p, dtrain, rounds, evals=[(dvalid, "valid")],
-                     early_stopping_rounds=100, verbose_eval=False)
+    p = {
+        "objective": "binary:logistic",
+        "eval_metric": "aucpr",
+        "tree_method": "hist",
+        "nthread": 2,
+        "seed": 42,
+        **params,
+    }
+    return xgb.train(
+        p, dtrain, rounds, evals=[(dvalid, "valid")], early_stopping_rounds=100, verbose_eval=False
+    )
 
 
 def xgb_predict(model, X: np.ndarray, features: list[str]) -> np.ndarray:
@@ -192,8 +250,18 @@ def log1p_heavy(X: np.ndarray, features: list[str]) -> np.ndarray:
     """log1p of count and volume features, used for the linear and neural baselines."""
     X = X.copy()
     for j, f in enumerate(features):
-        if f.startswith(("hist_", "traffic_daily", "traffic_exposure", "traffic_lag1",
-                         "traffic_cycles", "road_", "weather_precip", "weather_snow")):
+        if f.startswith(
+            (
+                "hist_",
+                "traffic_daily",
+                "traffic_exposure",
+                "traffic_lag1",
+                "traffic_cycles",
+                "road_",
+                "weather_precip",
+                "weather_snow",
+            )
+        ):
             X[:, j] = np.log1p(np.maximum(X[:, j], 0))
     return X
 
@@ -201,8 +269,17 @@ def log1p_heavy(X: np.ndarray, features: list[str]) -> np.ndarray:
 class TorchMLP:
     """Baseline B3: multilayer perceptron (Eq. 9) trained with Adam (Eq. 15)."""
 
-    def __init__(self, hidden=(128, 64), dropout=0.2, lr=1e-3, weight_decay=1e-5,
-                 pos_weight=1.0, epochs=8, batch=2048, seed=42):
+    def __init__(
+        self,
+        hidden=(128, 64),
+        dropout=0.2,
+        lr=1e-3,
+        weight_decay=1e-5,
+        pos_weight=1.0,
+        epochs=8,
+        batch=2048,
+        seed=42,
+    ):
         self.hidden, self.dropout, self.lr = hidden, dropout, lr
         self.weight_decay, self.pos_weight = weight_decay, pos_weight
         self.epochs, self.batch, self.seed = epochs, batch, seed
@@ -231,7 +308,7 @@ class TorchMLP:
             self.net.train()
             perm = torch.randperm(len(yt), generator=g)
             for a in range(0, len(yt), self.batch):
-                i = perm[a:a + self.batch]
+                i = perm[a : a + self.batch]
                 opt.zero_grad()
                 loss = loss_fn(self.net(Xt[i]).squeeze(1), yt[i])
                 loss.backward()
@@ -269,7 +346,7 @@ def historical_rate(store: FeatureStore, train_years: list[int], smoothing: floa
         y = store.y(yr).astype(float)
         t = store.meta["year_start"][str(yr)] + np.arange(len(y) // C)
         times = first + (t * 3).astype("timedelta64[h]")
-        dow = ((times.astype("datetime64[D]").view("int64") - 4) % 7)  # 1970-01-01 = Thursday
+        dow = (times.astype("datetime64[D]").view("int64") - 4) % 7  # 1970-01-01 = Thursday
         wod = (times.astype("datetime64[h]").view("int64") % 24) // 3
         slot = np.repeat(dow * 8 + wod, C)
         cell = np.tile(np.arange(C), len(t))
@@ -284,7 +361,7 @@ def historical_rate(store: FeatureStore, train_years: list[int], smoothing: floa
         rows = np.arange(n) if rows is None else rows
         t = store.meta["year_start"][str(year)] + rows // C
         times = first + (t * 3).astype("timedelta64[h]")
-        dow = ((times.astype("datetime64[D]").view("int64") - 4) % 7)
+        dow = (times.astype("datetime64[D]").view("int64") - 4) % 7
         wod = (times.astype("datetime64[h]").view("int64") % 24) // 3
         return rate[rows % C, dow * 8 + wod].astype(np.float32)
 

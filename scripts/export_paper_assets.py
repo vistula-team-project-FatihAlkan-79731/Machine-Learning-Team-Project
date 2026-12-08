@@ -41,8 +41,14 @@ def numbers() -> str:
     s += macro("nFeatures", summ["n_features"])
     rows = summ["rows_per_year"]["2024"]
     s += macro("nRowsYear", f"{rows / 1e6:.2f}")
-    s += macro("nCollisionsRaw", f"{src['stats19']['rows']:,}")
-    s += macro("shareInArea", f"{100 * src['stats19']['in_study_area_share']:.1f}")
+    import pandas as pd
+
+    col = pd.read_parquet(ROOT / "data" / "interim" / "collisions.parquet",
+                          columns=["in_study_area"])
+    aadf = pd.read_parquet(ROOT / "data" / "interim" / "aadf.parquet",
+                           columns=["count_point_id"])
+    s += macro("nCollisionsRaw", f"{len(col):,}")
+    s += macro("shareInArea", f"{100 * col['in_study_area'].mean():.1f}")
     cy = summ["collisions_per_year"]
     s += macro("nCollTrain", f"{sum(cy[str(y)] for y in range(2018, 2023)):,}")
     s += macro("nCollTest", f"{cy['2024']:,}")
@@ -51,8 +57,8 @@ def numbers() -> str:
     s += macro("posRateTest", f"{100 * pp['2024'] / rows:.3f}")
     train_pos = sum(pp[str(y)] for y in range(2018, 2023))
     s += macro("posRateTrain", f"{100 * train_pos / (5 * rows):.3f}")
-    s += macro("nAADFPoints", f"{src['aadf']['count_points']:,}")
-    s += macro("nAADFRows", f"{src['aadf']['rows']:,}")
+    s += macro("nAADFPoints", f"{aadf['count_point_id'].nunique():,}")
+    s += macro("nAADFRows", f"{len(aadf):,}")
     s += macro("nWeatherPoints", src["weather"]["points"])
     if "osm" in src:
         s += macro("nOSMNodes", f"{src['osm']['nodes']:,}")

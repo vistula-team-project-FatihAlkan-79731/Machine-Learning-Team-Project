@@ -28,8 +28,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from sklearn.metrics import average_precision_score, roc_auc_score  # noqa: E402
 
 from uarps.evaluation.metrics import (  # noqa: E402
-    block_bootstrap_ci,
     evaluate,
+    fast_block_bootstrap,
     recall_at_k,
     threshold_for_budget,
     threshold_max_f1,
@@ -44,8 +44,14 @@ VAL_YEAR, TEST_YEAR, EXTRA_YEAR = 2023, 2024, 2025
 BETA = 0.05  # share of negatives kept for training
 BETA_HPO = 0.02  # smaller sample for hyperparameter search
 BETA_VAL = 0.2  # validation subsample for early stopping and search
-MODELS = ["B0_historical_rate", "B1_logistic_regression", "B2_random_forest", "B3_mlp",
-          "B4_xgboost", "LightGBM"]
+MODELS = [
+    "B0_historical_rate",
+    "B1_logistic_regression",
+    "B2_random_forest",
+    "B3_mlp",
+    "B4_xgboost",
+    "LightGBM",
+]
 
 
 def log(msg: str) -> None:
@@ -87,6 +93,7 @@ def stage_hpo(store: FeatureStore, P: Paths, n_lgb: int, n_xgb: int) -> None:
         log(f"HPO train {tr.X.shape}, valid {va.X.shape}")
 
     if load_json(P.json("hpo_lightgbm")) is None:
+
         def obj_lgb(trial: optuna.Trial) -> float:
             params = {
                 "num_leaves": trial.suggest_int("num_leaves", 15, 255, log=True),
@@ -103,19 +110,31 @@ def stage_hpo(store: FeatureStore, P: Paths, n_lgb: int, n_xgb: int) -> None:
             trial.set_user_attr("best_iteration", int(b.best_iteration))
             return float(average_precision_score(va.y, T.lgbm_predict(b, va.X)))
 
-        study = optuna.create_study(direction="maximize",
-                                    sampler=optuna.samplers.TPESampler(seed=42),
-                                    pruner=optuna.pruners.MedianPruner())
-        study.optimize(obj_lgb, n_trials=n_lgb,
-                       callbacks=[lambda s, t: log(f"LGB trial {t.number}: {t.value:.4f}")])
-        save_json(P.json("hpo_lightgbm"), {
-            "best_value": study.best_value, "best_params": study.best_params,
-            "best_iteration": study.best_trial.user_attrs["best_iteration"],
-            "n_trials": len(study.trials),
-            "trials": [{"number": t.number, "value": t.value, "params": t.params}
-                       for t in study.trials]})
+        study = optuna.create_study(
+            direction="maximize",
+            sampler=optuna.samplers.TPESampler(seed=42),
+            pruner=optuna.pruners.MedianPruner(),
+        )
+        study.optimize(
+            obj_lgb,
+            n_trials=n_lgb,
+            callbacks=[lambda s, t: log(f"LGB trial {t.number}: {t.value:.4f}")],
+        )
+        save_json(
+            P.json("hpo_lightgbm"),
+            {
+                "best_value": study.best_value,
+                "best_params": study.best_params,
+                "best_iteration": study.best_trial.user_attrs["best_iteration"],
+                "n_trials": len(study.trials),
+                "trials": [
+                    {"number": t.number, "value": t.value, "params": t.params} for t in study.trials
+                ],
+            },
+        )
 
     if load_json(P.json("hpo_xgboost")) is None:
+
         def obj_xgb(trial: optuna.Trial) -> float:
             params = {
                 "max_depth": trial.suggest_int("max_depth", 3, 10),
@@ -129,13 +148,22 @@ def stage_hpo(store: FeatureStore, P: Paths, n_lgb: int, n_xgb: int) -> None:
             m = T.xgb_fit(tr, va, params, rounds=1500)
             return float(average_precision_score(va.y, T.xgb_predict(m, va.X, feats)))
 
-        study = optuna.create_study(direction="maximize",
-                                    sampler=optuna.samplers.TPESampler(seed=42))
-        study.optimize(obj_xgb, n_trials=n_xgb,
-                       callbacks=[lambda s, t: log(f"XGB trial {t.number}: {t.value:.4f}")])
-        save_json(P.json("hpo_xgboost"), {
-            "best_value": study.best_value, "best_params": study.best_params,
-            "n_trials": len(study.trials)})
+        study = optuna.create_study(
+            direction="maximize", sampler=optuna.samplers.TPESampler(seed=42)
+        )
+        study.optimize(
+            obj_xgb,
+            n_trials=n_xgb,
+            callbacks=[lambda s, t: log(f"XGB trial {t.number}: {t.value:.4f}")],
+        )
+        save_json(
+            P.json("hpo_xgboost"),
+            {
+                "best_value": study.best_value,
+                "best_params": study.best_params,
+                "n_trials": len(study.trials),
+            },
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -143,10 +171,14 @@ def stage_hpo(store: FeatureStore, P: Paths, n_lgb: int, n_xgb: int) -> None:
 # ---------------------------------------------------------------------------
 def stage_models(store: FeatureStore, P: Paths, only: list[str] | None) -> None:
     feats = store.features
-    eval_years = [VAL_YEAR, TEST_YEAR] + ([EXTRA_YEAR] if str(EXTRA_YEAR) in store.meta["rows"]
-                                         else [])
-    todo = [m for m in MODELS if (only is None or m in only)
-            and not all(P.pred(m, y).exists() for y in eval_years)]
+    eval_years = [VAL_YEAR, TEST_YEAR] + (
+        [EXTRA_YEAR] if str(EXTRA_YEAR) in store.meta["rows"] else []
+    )
+    todo = [
+        m
+        for m in MODELS
+        if (only is None or m in only) and not all(P.pred(m, y).exists() for y in eval_years)
+    ]
     if not todo:
         return
     info = load_json(P.json("models")) or {}
@@ -191,9 +223,15 @@ def stage_models(store: FeatureStore, P: Paths, only: list[str] | None) -> None:
 
             best = None
             for leaf in [50, 200]:
-                rf = RandomForestClassifier(n_estimators=200, max_depth=18,
-                                            min_samples_leaf=leaf, max_features="sqrt",
-                                            max_samples=0.3, n_jobs=2, random_state=42)
+                rf = RandomForestClassifier(
+                    n_estimators=200,
+                    max_depth=18,
+                    min_samples_leaf=leaf,
+                    max_features="sqrt",
+                    max_samples=0.3,
+                    n_jobs=2,
+                    random_state=42,
+                )
                 rf.fit(np.nan_to_num(tr.X), tr.y)
                 ap = average_precision_score(va.y, rf.predict_proba(np.nan_to_num(va.X))[:, 1])
                 log(f"  min_samples_leaf={leaf}: valid AP {ap:.4f}")
@@ -206,8 +244,13 @@ def stage_models(store: FeatureStore, P: Paths, only: list[str] | None) -> None:
 
             for y in eval_years:
                 np.save(P.pred(m, y), T.predict_year(pred, store, y, feats, chunk=300_000))
-            info[m] = {"min_samples_leaf": best[1], "n_estimators": 200, "max_depth": 18,
-                       "valid_ap_subsample": best[0], "beta_effective": BETA}
+            info[m] = {
+                "min_samples_leaf": best[1],
+                "n_estimators": 200,
+                "max_depth": 18,
+                "valid_ap_subsample": best[0],
+                "beta_effective": BETA,
+            }
         elif m == "B3_mlp":
             best = None
             for hidden, lr_ in [((128, 64), 1e-3), ((256, 128, 64), 5e-4)]:
@@ -215,14 +258,17 @@ def stage_models(store: FeatureStore, P: Paths, only: list[str] | None) -> None:
                     net = T.TorchMLP(hidden=hidden, lr=lr_, pos_weight=pw_, epochs=8).fit(tr, va)
                     log(f"  hidden={hidden} lr={lr_} pos_weight={pw_}: valid AP {net.best_ap:.4f}")
                     if best is None or net.best_ap > best[0]:
-                        best = (net.best_ap, {"hidden": hidden, "lr": lr_, "pos_weight": pw_},
-                                net)
+                        best = (net.best_ap, {"hidden": hidden, "lr": lr_, "pos_weight": pw_}, net)
             net = best[2]
             pw = best[1]["pos_weight"]
             for y in eval_years:
                 np.save(P.pred(m, y), T.predict_year(net.predict, store, y, feats))
-            info[m] = {**best[1], "valid_ap_subsample": best[0], "history": net.history,
-                       "beta_effective": BETA / pw}
+            info[m] = {
+                **best[1],
+                "valid_ap_subsample": best[0],
+                "history": net.history,
+                "beta_effective": BETA / pw,
+            }
         elif m == "B4_xgboost":
             hp = load_json(P.json("hpo_xgboost"))["best_params"]
             model = T.xgb_fit(tr, va, hp)
@@ -233,18 +279,27 @@ def stage_models(store: FeatureStore, P: Paths, only: list[str] | None) -> None:
 
             for y in eval_years:
                 np.save(P.pred(m, y), T.predict_year(pred, store, y, feats))
-            info[m] = {"params": hp, "best_iteration": int(model.best_iteration),
-                       "beta_effective": BETA / pw}
+            info[m] = {
+                "params": hp,
+                "best_iteration": int(model.best_iteration),
+                "beta_effective": BETA / pw,
+            }
         elif m == "LightGBM":
             hp = dict(load_json(P.json("hpo_lightgbm"))["best_params"])
             pw = hp.pop("pos_weight")
             b = T.lgbm_fit(tr, va, {**hp, "bagging_freq": 1}, pw, num_boost_round=4000)
             b.save_model(str(P.preds / "lightgbm_model.txt"))
             for y in eval_years:
-                np.save(P.pred(m, y), T.predict_year(lambda X, b=b: T.lgbm_predict(b, X),
-                                                     store, y, feats))
-            info[m] = {"params": hp, "pos_weight": pw, "best_iteration": int(b.best_iteration),
-                       "beta_effective": BETA / pw}
+                np.save(
+                    P.pred(m, y),
+                    T.predict_year(lambda X, b=b: T.lgbm_predict(b, X), store, y, feats),
+                )
+            info[m] = {
+                "params": hp,
+                "pos_weight": pw,
+                "best_iteration": int(b.best_iteration),
+                "beta_effective": BETA / pw,
+            }
         info[m]["fit_and_predict_minutes"] = (time.time() - t) / 60
         save_json(P.json("models"), info)
         log(f"{m} done in {(time.time() - t) / 60:.1f} min")
@@ -298,43 +353,51 @@ def stage_evaluate(store: FeatureStore, P: Paths, n_boot: int) -> None:
                 from uarps.models.calibration import prior_correction
 
                 calib[m] = {
-                    "uncalibrated": {"brier": float(np.mean((raw - yt) ** 2)),
-                                     **reliability(yt, raw)},
+                    "uncalibrated": {
+                        "brier": float(np.mean((raw - yt) ** 2)),
+                        **reliability(yt, raw),
+                    },
                     "prior_corrected": {
                         "brier": float(np.mean((prior_correction(raw, be) - yt) ** 2)),
-                        **reliability(yt, prior_correction(raw, be))},
-                    "isotonic": {"brier": float(np.mean((pc - yt) ** 2)),
-                                 **reliability(yt, pc)},
+                        **reliability(yt, prior_correction(raw, be)),
+                    },
+                    "isotonic": {"brier": float(np.mean((pc - yt) ** 2)), **reliability(yt, pc)},
                 }
-            log(f"{m} {yr}: PR-AUC {r['pr_auc']:.4f} ROC-AUC {r['roc_auc']:.4f} "
-                f"R@5 {r['recall_at_5pct']:.3f} Brier {r['brier']:.6f}")
+            log(
+                f"{m} {yr}: PR-AUC {r['pr_auc']:.4f} ROC-AUC {r['roc_auc']:.4f} "
+                f"R@5 {r['recall_at_5pct']:.3f} Brier {r['brier']:.6f}"
+            )
     save_json(P.json("e1_model_comparison"), results)
     save_json(P.json("e7_calibration"), calib)
 
-    # paired block bootstrap: LightGBM minus each baseline on the test year
+    # paired moving-block bootstrap over days on the test year (same resamples for all models)
     yt = store.y(TEST_YEAR)
     g = day_groups(store, TEST_YEAR)
-    ci = {}
-    lg = cal_preds[("LightGBM", TEST_YEAR)]
+    scores = {m: cal_preds[(m, TEST_YEAR)] for m in MODELS if (m, TEST_YEAR) in cal_preds}
+    boot = fast_block_bootstrap(yt, scores, g, n_resamples=n_boot, block_len=7)
 
-    def r5(y, s):
-        return recall_at_k(y, s, 5)
+    def ci(x):
+        lo, hi = np.nanquantile(x, [0.025, 0.975])
+        return [float(np.nanmean(x)), float(lo), float(hi)]
 
-    for m in MODELS:
-        if m == "LightGBM" or (m, TEST_YEAR) not in cal_preds:
+    ci_out = {}
+    lg = boot["LightGBM"]
+    for m in scores:
+        if m == "LightGBM":
             continue
-        other = cal_preds[(m, TEST_YEAR)]
-        d_ap = block_bootstrap_ci(yt, (lg, other), g, average_precision_score,
-                                  n_resamples=n_boot, block_len=7)
-        d_r5 = block_bootstrap_ci(yt, (lg, other), g, r5, n_resamples=n_boot, block_len=7)
-        ci[m] = {"delta_pr_auc": d_ap, "delta_recall_at_5pct": d_r5}
-        log(f"LightGBM - {m}: dPR-AUC {d_ap[0]:.4f} [{d_ap[1]:.4f}, {d_ap[2]:.4f}]")
-    ci["LightGBM_absolute"] = {
-        "pr_auc": block_bootstrap_ci(yt, lg, g, average_precision_score, n_resamples=n_boot),
-        "recall_at_5pct": block_bootstrap_ci(yt, lg, g, r5, n_resamples=n_boot),
+        d = lg - boot[m]
+        ci_out[m] = {
+            "delta_pr_auc": ci(d[:, 0]),
+            "delta_recall_at_5pct": ci(d[:, 1]),
+            "p_lightgbm_not_better_pr_auc": float(np.mean(d[:, 0] <= 0)),
+        }
+        log(f"LightGBM - {m}: dPR-AUC {ci_out[m]['delta_pr_auc']}")
+    ci_out["absolute"] = {
+        m: {"pr_auc": ci(boot[m][:, 0]), "recall_at_5pct": ci(boot[m][:, 1])} for m in scores
     }
+    ci = ci_out
     save_json(P.json("e1_bootstrap_ci"), {"n_resamples": n_boot, "block_days": 7, **ci})
-    np.save(P.preds / "LightGBM_2024_calibrated.npy", lg)
+    np.save(P.preds / "LightGBM_2024_calibrated.npy", cal_preds[("LightGBM", TEST_YEAR)])
 
 
 # ---------------------------------------------------------------------------
@@ -348,15 +411,29 @@ def fixed_lgbm(store: FeatureStore, P: Paths):
 
 def quick_metrics(y: np.ndarray, p: np.ndarray) -> dict:
     ok = ~np.isnan(p)
-    return {"pr_auc": float(average_precision_score(y[ok], p[ok])),
-            "roc_auc": float(roc_auc_score(y[ok], p[ok])),
-            "recall_at_5pct": recall_at_k(y[ok], p[ok], 5),
-            "positive_rate": float(y[ok].mean()), "n": int(ok.sum())}
+    return {
+        "pr_auc": float(average_precision_score(y[ok], p[ok])),
+        "roc_auc": float(roc_auc_score(y[ok], p[ok])),
+        "recall_at_5pct": recall_at_k(y[ok], p[ok], 5),
+        "positive_rate": float(y[ok].mean()),
+        "n": int(ok.sum()),
+    }
 
 
-def run_variant(store, P, name, features, train_years=None, test_years=(TEST_YEAR,),
-                objective=None, pos_weight=None, extra_train=None, extra_eval=None,
-                cell_mask_train=None, cell_mask_test=None):
+def run_variant(
+    store,
+    P,
+    name,
+    features,
+    train_years=None,
+    test_years=(TEST_YEAR,),
+    objective=None,
+    pos_weight=None,
+    extra_train=None,
+    extra_eval=None,
+    cell_mask_train=None,
+    cell_mask_test=None,
+):
     path = P.json(f"variant_{name}")
     if path.exists():
         return load_json(path)
@@ -370,14 +447,22 @@ def run_variant(store, P, name, features, train_years=None, test_years=(TEST_YEA
     if extra_train is not None:
         tr, va = extra_train(tr), extra_train(va)
     b = T.lgbm_fit(tr, va, params, pw, num_boost_round=3000, objective=objective)
-    out = {"features": len(tr.features), "train_years": train_years,
-           "best_iteration": int(b.best_iteration)}
+    out = {
+        "features": len(tr.features),
+        "train_years": train_years,
+        "best_iteration": int(b.best_iteration),
+    }
     for yr in test_years:
         if extra_eval is not None:
             p, y = extra_eval(b, yr)
         else:
-            p = T.predict_year(lambda X, b=b: T.lgbm_predict(b, X), store, yr, tr.features,
-                               cell_mask=cell_mask_test)
+            p = T.predict_year(
+                lambda X, b=b: T.lgbm_predict(b, X),
+                store,
+                yr,
+                tr.features,
+                cell_mask=cell_mask_test,
+            )
             y = store.y(yr)
         out[str(yr)] = quick_metrics(y, p)
     out["minutes"] = (time.time() - t) / 60
@@ -392,48 +477,62 @@ def stage_ablation(store: FeatureStore, P: Paths, interim: Path) -> None:
 
     # E3: leave-one-group-out
     for g in T.GROUPS:
-        res[f"without_{g}"] = run_variant(store, P, f"without_{g}",
-                                          T.features_without(store, [g]))
-    res["history_only"] = run_variant(store, P, "history_only",
-                                      [f for f in feats if f.startswith("hist_")])
+        res[f"without_{g}"] = run_variant(store, P, f"without_{g}", T.features_without(store, [g]))
+    res["history_only"] = run_variant(
+        store, P, "history_only", [f for f in feats if f.startswith("hist_")]
+    )
     save_json(P.json("e3_feature_groups"), res)
 
     # E4: imbalance strategies
     e4 = {
         "no_weighting": run_variant(store, P, "no_weighting", feats, pos_weight=1.0),
         "class_weighting": res["main"],
-        "focal_loss": run_variant(store, P, "focal_loss", feats, pos_weight=1.0,
-                                  objective=T.focal_objective(2.0, 0.25)),
+        "focal_loss": run_variant(
+            store, P, "focal_loss", feats, pos_weight=1.0, objective=T.focal_objective(2.0, 0.25)
+        ),
     }
     save_json(P.json("e4_imbalance"), e4)
 
     # E6: weather information available at prediction time
-    current = ["weather_precipitation", "weather_snowfall", "weather_temperature",
-               "weather_wind_max", "weather_cloud_cover"]
+    current = [
+        "weather_precipitation",
+        "weather_snowfall",
+        "weather_temperature",
+        "weather_wind_max",
+        "weather_cloud_cover",
+    ]
     e6 = {
         "observed_window_weather": res["main"],
-        "lagged_weather_only": run_variant(store, P, "lagged_weather_only",
-                                           [f for f in feats if f not in current]),
+        "lagged_weather_only": run_variant(
+            store, P, "lagged_weather_only", [f for f in feats if f not in current]
+        ),
         "no_weather": res["without_weather"],
     }
     save_json(P.json("e6_weather"), e6)
 
     # E5: validation strategies
     e5 = {"chronological_2024": res["main"]}
-    e5["backtest_2021"] = run_variant(store, P, "backtest_2021", feats,
-                                      train_years=[2018, 2019], test_years=(2021,))
-    e5["backtest_2022"] = run_variant(store, P, "backtest_2022", feats,
-                                      train_years=[2018, 2019, 2020], test_years=(2022,))
-    e5["without_covid_years"] = run_variant(store, P, "without_covid_years", feats,
-                                            train_years=[2018, 2019, 2022])
+    e5["backtest_2021"] = run_variant(
+        store, P, "backtest_2021", feats, train_years=[2018, 2019], test_years=(2021,)
+    )
+    e5["backtest_2022"] = run_variant(
+        store, P, "backtest_2022", feats, train_years=[2018, 2019, 2020], test_years=(2022,)
+    )
+    e5["without_covid_years"] = run_variant(
+        store, P, "without_covid_years", feats, train_years=[2018, 2019, 2022]
+    )
     e5["random_split"] = random_split_experiment(store, P, feats)
     e5["spatial_blocks"] = spatial_block_experiment(store, P, feats, interim)
     save_json(P.json("e5_validation"), e5)
 
     # E2: post-event police attributes as inputs
-    save_json(P.json("e2_leakage"), {"main": res["main"],
-                                     "with_police_scene_attributes":
-                                     leakage_experiment(store, P, feats, interim)})
+    save_json(
+        P.json("e2_leakage"),
+        {
+            "main": res["main"],
+            "with_police_scene_attributes": leakage_experiment(store, P, feats, interim),
+        },
+    )
 
 
 def random_split_experiment(store, P, feats):
@@ -461,8 +560,7 @@ def random_split_experiment(store, P, feats):
     out = {
         "note": "both evaluated on subsampled rows (all positives, 5% of negatives)",
         "random_split_test": quick_metrics(s.y[test], p_rand),
-        "chronological_test_2024_subsampled": quick_metrics(s.y[m24],
-                                                            T.lgbm_predict(b2, s.X[m24])),
+        "chronological_test_2024_subsampled": quick_metrics(s.y[m24], T.lgbm_predict(b2, s.X[m24])),
     }
     save_json(path, out)
     log(f"random split: {json.dumps(out)}")
@@ -486,13 +584,18 @@ def spatial_block_experiment(store, P, feats, interim, folds: int = 5):
         tr = T.load_sample(store, TRAIN_YEARS, BETA, feats, cell_mask=fold != k)
         va = T.load_sample(store, [VAL_YEAR], BETA_VAL, feats, cell_mask=fold != k)
         b = T.lgbm_fit(tr, va, params, pw)
-        p = T.predict_year(lambda X, b=b: T.lgbm_predict(b, X), store, TEST_YEAR, feats,
-                           cell_mask=fold == k)
+        p = T.predict_year(
+            lambda X, b=b: T.lgbm_predict(b, X), store, TEST_YEAR, feats, cell_mask=fold == k
+        )
         ok = ~np.isnan(p)
         pred[ok] = p[ok]
         log(f"spatial fold {k} done")
-    out = {"folds": folds, "parent_resolution": 6, "n_blocks": int(len(uniq)),
-           "spatial_holdout_2024": quick_metrics(store.y(TEST_YEAR), pred)}
+    out = {
+        "folds": folds,
+        "parent_resolution": 6,
+        "n_blocks": int(len(uniq)),
+        "spatial_holdout_2024": quick_metrics(store.y(TEST_YEAR), pred),
+    }
     save_json(path, out)
     return out
 
@@ -517,14 +620,15 @@ def leakage_experiment(store, P, feats, interim):
     def scene(year, rows):
         tt = store.meta["year_start"][str(year)] + rows // store.n_cells
         cc = rows % store.n_cells
-        return np.stack([[table[a].get((ci, ti), -1.0) for ci, ti in zip(cc, tt, strict=True)]
-                         for a in attrs], axis=1).astype(np.float32)
+        return np.stack(
+            [[table[a].get((ci, ti), -1.0) for ci, ti in zip(cc, tt, strict=True)] for a in attrs],
+            axis=1,
+        ).astype(np.float32)
 
     params, pw = fixed_lgbm(store, P)
 
     def augment(s):
-        extra = np.concatenate([scene(int(yr), s.row[s.year == yr])
-                                for yr in np.unique(s.year)])
+        extra = np.concatenate([scene(int(yr), s.row[s.year == yr]) for yr in np.unique(s.year)])
         return T.Sample(np.hstack([s.X, extra]), s.y, s.year, s.row, s.features + attrs)
 
     tr0 = T.load_sample(store, TRAIN_YEARS, BETA, feats)
@@ -559,8 +663,14 @@ def stage_shap(store: FeatureStore, P: Paths) -> None:
     rng = np.random.default_rng(3)
     pos = np.flatnonzero(y == 1)
     neg = np.flatnonzero(y == 0)
-    idx = np.sort(np.concatenate([rng.choice(pos, min(5000, len(pos)), replace=False),
-                                  rng.choice(neg, 15000, replace=False)]))
+    idx = np.sort(
+        np.concatenate(
+            [
+                rng.choice(pos, min(5000, len(pos)), replace=False),
+                rng.choice(neg, 15000, replace=False),
+            ]
+        )
+    )
     X = store.rows(TEST_YEAR, idx, feats)
     sv = shap.TreeExplainer(b).shap_values(X)
     if isinstance(sv, list):
@@ -572,11 +682,15 @@ def stage_shap(store: FeatureStore, P: Paths) -> None:
     groups = {}
     for f, v in zip(feats, imp, strict=True):
         groups[T.group_of(f)] = groups.get(T.group_of(f), 0.0) + float(v)
-    save_json(P.json("e8_shap"), {
-        "n_rows": int(len(idx)), "positives": int(y[idx].sum()),
-        "mean_abs_shap": {feats[i]: float(imp[i]) for i in order},
-        "group_mean_abs_shap": dict(sorted(groups.items(), key=lambda kv: -kv[1])),
-    })
+    save_json(
+        P.json("e8_shap"),
+        {
+            "n_rows": int(len(idx)),
+            "positives": int(y[idx].sum()),
+            "mean_abs_shap": {feats[i]: float(imp[i]) for i in order},
+            "group_mean_abs_shap": dict(sorted(groups.items(), key=lambda kv: -kv[1])),
+        },
+    )
     log("SHAP done")
 
 
@@ -586,8 +700,9 @@ def main() -> None:
     ap.add_argument("--interim", default=str(ROOT / "data" / "interim"))
     ap.add_argument("--results", default=str(ROOT / "results"))
     ap.add_argument("--preds", default=str(ROOT / "data" / "predictions"))
-    ap.add_argument("--stages", nargs="+",
-                    default=["hpo", "models", "evaluate", "ablation", "shap"])
+    ap.add_argument(
+        "--stages", nargs="+", default=["hpo", "models", "evaluate", "ablation", "shap"]
+    )
     ap.add_argument("--models", nargs="*", default=None)
     ap.add_argument("--n-lgb", type=int, default=40)
     ap.add_argument("--n-xgb", type=int, default=15)

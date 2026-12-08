@@ -137,3 +137,72 @@ def block_bootstrap_ci(
         values.append(stat(idx))
     lower, upper = np.quantile(values, [alpha / 2, 1 - alpha / 2])
     return float(point), float(lower), float(upper)
+
+
+# ---------------------------------------------------------------------------
+# Fast block bootstrap for very large prediction sets
+# ---------------------------------------------------------------------------
+class SortedScores:
+    """Scores sorted once, so that weighted metrics can be evaluated in O(n) per resample."""
+
+    def __init__(self, y: Sequence[int], score: Sequence[float]):
+        s = np.asarray(score, dtype=np.float64)
+        self.order = np.argsort(-s, kind="stable")
+        ss = s[self.order]
+        # index of the last element of each group of tied scores
+        self.last = np.flatnonzero(np.r_[ss[1:] != ss[:-1], True])
+        self.y = np.asarray(y)[self.order].astype(np.float64)
+
+    def average_precision(self, w: np.ndarray) -> float:
+        """Weighted average precision (Eq. 22) with row weights ``w`` (original row order)."""
+        ws = w[self.order]
+        tp = np.cumsum(ws * self.y)[self.last]
+        fp = np.cumsum(ws * (1.0 - self.y))[self.last]
+        total = tp[-1]
+        if total <= 0:
+            return float("nan")
+        precision = tp / np.maximum(tp + fp, 1e-12)
+        recall = tp / total
+        return float(np.sum(np.diff(np.r_[0.0, recall]) * precision))
+
+    def recall_at_k(self, w: np.ndarray, k_percent: float) -> float:
+        """Weighted share of positives inside the top ``k_percent`` % of the weighted rows."""
+        ws = w[self.order]
+        mass = np.cumsum(ws)
+        cut = np.searchsorted(mass, mass[-1] * k_percent / 100.0, side="right")
+        pos = ws * self.y
+        return float(pos[:cut].sum() / pos.sum())
+
+
+def fast_block_bootstrap(
+    y: Sequence[int],
+    scores: dict[str, Sequence[float]],
+    groups: Sequence[int],
+    n_resamples: int = 300,
+    block_len: int = 7,
+    seed: int = 42,
+    k_percent: float = 5.0,
+) -> dict[str, np.ndarray]:
+    """Moving-block bootstrap over ordered groups (days), implemented with row weights.
+
+    Returns, for every model, an array (n_resamples, 2) with PR-AUC and Recall@k per resample.
+    Resampling whole days with replacement is equivalent to weighting each row by the number
+    of times its day was drawn, so the scores only need to be sorted once.
+    """
+    g = np.asarray(groups)
+    uniq, g_idx = np.unique(g, return_inverse=True)
+    n_groups = len(uniq)
+    block_len = max(1, min(block_len, n_groups))
+    n_blocks = int(np.ceil(n_groups / block_len))
+    sorted_scores = {m: SortedScores(y, s) for m, s in scores.items()}
+    rng = np.random.default_rng(seed)
+    out = {m: np.empty((n_resamples, 2)) for m in scores}
+    for r in range(n_resamples):
+        starts = rng.integers(0, n_groups - block_len + 1, size=n_blocks)
+        days = (starts[:, None] + np.arange(block_len)[None, :]).ravel()[:n_groups]
+        counts = np.bincount(days, minlength=n_groups).astype(np.float64)
+        w = counts[g_idx]
+        for m, ss in sorted_scores.items():
+            out[m][r, 0] = ss.average_precision(w)
+            out[m][r, 1] = ss.recall_at_k(w, k_percent)
+    return out
