@@ -195,30 +195,50 @@ def acquire_weather(cfg: dict, cells: pd.DataFrame, spacing: float = 0.15) -> No
 
     pts = point_grid(cfg["study_area"]["bbox"], spacing)
     log(f"weather: {len(pts)} grid points")
-    frames = []
+    part_dir = OUT / "weather_parts"
+    part_dir.mkdir(exist_ok=True)
+    periods = [
+        (f"{a}-01-01", f"{min(a + 2, YEARS[-1])}-12-31") for a in range(YEARS[0], YEARS[-1] + 1, 3)
+    ]
     for row in pts.itertuples(index=False):
-        params = {
-            "latitude": row.latitude,
-            "longitude": row.longitude,
-            "start_date": f"{YEARS[0]}-01-01",
-            "end_date": f"{YEARS[-1]}-12-31",
-            "hourly": ",".join(WEATHER_VARS),
-            "timezone": cfg["time"]["timezone"],
-        }
-        for _attempt in range(6):
-            r = get("https://archive-api.open-meteo.com/v1/archive", params=params)
-            if r.status_code == 200:
-                break
-            log(f"point {row.point_id}: HTTP {r.status_code} {r.text[:200]}")
-            time.sleep(90)
-        r.raise_for_status()
-        js = r.json()
-        df = pd.DataFrame(js["hourly"])
-        df["time"] = pd.to_datetime(df["time"])
-        df.insert(0, "point_id", row.point_id)
-        frames.append(df)
-        log(f"point {row.point_id}: {len(df)} hours, model elevation {js.get('elevation')}")
-        time.sleep(25)  # stay well inside the free API rate limits
+        for start, end in periods:
+            part = part_dir / f"p{row.point_id:02d}_{start[:4]}.parquet"
+            if part.exists():
+                continue
+            params = {
+                "latitude": row.latitude,
+                "longitude": row.longitude,
+                "start_date": start,
+                "end_date": end,
+                "hourly": ",".join(WEATHER_VARS),
+                "timezone": cfg["time"]["timezone"],
+            }
+            for attempt in range(8):
+                try:
+                    r = requests.get(
+                        "https://archive-api.open-meteo.com/v1/archive",
+                        params=params,
+                        headers=HEADERS,
+                        timeout=(20, 90),
+                    )
+                    if r.status_code == 200:
+                        break
+                    log(f"point {row.point_id} {start[:4]}: HTTP {r.status_code} {r.text[:150]}")
+                except requests.RequestException as exc:
+                    log(
+                        f"point {row.point_id} {start[:4]}: {type(exc).__name__}, "
+                        f"retry {attempt + 1}"
+                    )
+                time.sleep(30 + 30 * attempt)
+            else:
+                raise RuntimeError(f"weather point {row.point_id} {start} failed")
+            df = pd.DataFrame(r.json()["hourly"])
+            df["time"] = pd.to_datetime(df["time"])
+            df.insert(0, "point_id", row.point_id)
+            df.to_parquet(part, index=False)
+            log(f"point {row.point_id} {start[:4]}-{end[:4]}: {len(df)} hours")
+            time.sleep(8)
+    frames = [pd.read_parquet(p) for p in sorted(part_dir.glob("p*.parquet"))]
     hourly = pd.concat(frames, ignore_index=True)
     for c in WEATHER_VARS:
         hourly[c] = hourly[c].astype("float32")
