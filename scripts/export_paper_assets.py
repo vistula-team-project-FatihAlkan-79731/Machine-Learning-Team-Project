@@ -80,6 +80,13 @@ def numbers() -> str:
         if "2025" in e1["LightGBM"]:
             s += macro("lgbPRAUCextra", f(e1["LightGBM"]["2025"]["pr_auc"], 4))
             s += macro("lgbRfiveExtra", f(e1["LightGBM"]["2025"]["recall_at_5pct"], 3))
+    import re
+    import subprocess
+
+    collected = subprocess.run(["python3", "-m", "pytest", "--collect-only", "-q"], cwd=ROOT,
+                               capture_output=True, text=True).stdout
+    m = re.search(r"(\d+) tests? collected", collected)
+    s += macro("nTests", m.group(1) if m else "--")
     hpo = load("hpo_lightgbm")
     if hpo:
         s += macro("nTrialsLGB", hpo["n_trials"])

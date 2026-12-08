@@ -1,1 +1,1 @@
-stats19 traffic osm weather
+osm

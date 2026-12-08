@@ -351,36 +351,57 @@ def acquire_traffic(cfg: dict, cells: pd.DataFrame) -> None:
 # ---------------------------------------------------------------------------
 # OpenStreetMap road and POI features per cell
 # ---------------------------------------------------------------------------
+DRIVE_CLASSES = (
+    "motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,"
+    "tertiary,tertiary_link,unclassified,residential,living_street,road"
+)
+GEOFABRIK = (
+    "https://download.geofabrik.de/europe/united-kingdom/england/greater-london-latest.osm.pbf"
+)
+
+
 def acquire_osm(cfg: dict, cells: pd.DataFrame) -> None:
+    """Road network and POIs from the Geofabrik Greater London extract (OSMnx + osmium-tool).
+
+    The public Overpass servers refused the citywide queries, so a fixed extract is used, which
+    also makes the snapshot reproducible.
+    """
+    import subprocess
+
     import h3
     import osmnx as ox
 
-    ox.settings.requests_timeout = 900
     res = cfg["grid"]["h3_resolution"]
-    place = "Greater London, United Kingdom"
-    endpoints = [
-        "https://overpass-api.de/api",
-        "https://overpass.kumi.systems/api",
-        "https://overpass.private.coffee/api",
-        "https://maps.mail.ru/osm/tools/overpass/api",
-    ]
+    work = RAW / "osm"
+    work.mkdir(parents=True, exist_ok=True)
+    pbf = work / "greater-london-latest.osm.pbf"
+    log(f"downloading {GEOFABRIK}")
+    with requests.get(GEOFABRIK, headers=HEADERS, stream=True, timeout=600) as resp:
+        resp.raise_for_status()
+        last_modified = resp.headers.get("Last-Modified")
+        with open(pbf, "wb") as fh:
+            for chunk in resp.iter_content(chunk_size=1 << 22):
+                fh.write(chunk)
+    log(f"extract {pbf.stat().st_size / 1e6:.0f} MB, last modified {last_modified}")
 
-    def with_retries(fn, what):
-        for rnd in range(3):
-            for ep in endpoints:
-                ox.settings.overpass_url = ep
-                try:
-                    log(f"{what} via {ep} (round {rnd + 1})")
-                    return fn()
-                except Exception as exc:  # noqa: BLE001
-                    log(f"{what} failed via {ep}: {str(exc)[:150]}")
-                    time.sleep(30)
-            time.sleep(300)
-        raise RuntimeError(f"{what} failed on all endpoints")
+    def osmium(*args):
+        subprocess.run(["osmium", *args, "--overwrite"], check=True)
 
-    g = with_retries(
-        lambda: ox.graph_from_place(place, network_type="drive", simplify=True), "drive network"
+    roads = work / "roads.osm"
+    pois_xml = work / "pois.osm"
+    osmium("tags-filter", str(pbf), f"w/highway={DRIVE_CLASSES}", "-o", str(roads))
+    osmium(
+        "tags-filter",
+        str(pbf),
+        "nwr/highway=traffic_signals,crossing,bus_stop",
+        "nwr/junction=roundabout",
+        "nwr/amenity=school,pub,bar,nightclub,fuel",
+        "nwr/shop",
+        "-o",
+        str(pois_xml),
     )
+    log("building drive network with OSMnx")
+    g = ox.graph_from_xml(roads, simplify=True, retain_all=True)
     nodes, edges = ox.graph_to_gdfs(g)
     log(f"network: {len(nodes)} nodes, {len(edges)} edges")
 
@@ -438,7 +459,7 @@ def acquire_osm(cfg: dict, cells: pd.DataFrame) -> None:
         "amenity": ["school", "pub", "bar", "nightclub", "fuel"],
         "shop": True,
     }
-    pois = with_retries(lambda: ox.features_from_place(place, tags=tags), "POIs")
+    pois = ox.features_from_xml(pois_xml, tags=tags)
     cent = pois.geometry.representative_point()
     pois["cell"] = [h3.latlng_to_cell(p.y, p.x, res) for p in cent]
 
@@ -464,6 +485,8 @@ def acquire_osm(cfg: dict, cells: pd.DataFrame) -> None:
         "pois": len(pois),
         "features": [c for c in feats.columns if c != "cell"],
         "osmnx": ox.__version__,
+        "extract": GEOFABRIK,
+        "extract_last_modified": last_modified,
     }
     log(f"OSM features for {len(feats)} cells")
 

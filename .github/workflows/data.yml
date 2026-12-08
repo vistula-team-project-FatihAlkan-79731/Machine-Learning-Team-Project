@@ -27,6 +27,7 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
           python -m pip install --upgrade pip
           pip install numpy pandas pyarrow pyyaml requests scikit-learn h3 osmnx geopandas odfpy
       - name: Restore the existing data cache

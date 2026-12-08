@@ -1,0 +1,142 @@
+\section{Implementation}
+\label{sec:implementation}
+
+This section describes how the proposed solution was implemented, which data were actually
+obtained, and where the implementation differs from the plan in \cref{sec:proposed}. All code,
+configuration, tests and results are in the project repository\footnote{\url{https://github.com/vistula-team-project-FatihAlkan-79731/Machine-Learning-Team-Project}}.
+
+\subsection{Software Architecture}
+
+The system is a Python~3 package (\texttt{uarps}) with four sub-packages that follow the stages
+of \cref{fig:architecture}: \texttt{data} (download and cleaning of each source),
+\texttt{features} (H3 grid, time windows, history, spatial lags, exposure, weather, calendar and
+solar features), \texttt{models} (baselines, LightGBM, focal loss, calibration) and
+\texttt{evaluation} (metrics, splits and block-bootstrap confidence intervals). Four command-line
+scripts run the pipeline end to end: \texttt{acquire\_data.py}, \texttt{build\_features.py},
+\texttt{run\_experiments.py} and \texttt{make\_figures.py}. Every number, table and result
+figure in \cref{sec:results} is exported automatically from the experiment outputs, so that the
+paper cannot drift from the code. A study-wide configuration file fixes the study area, grid
+resolution, years, splits and sampling rate. The repository uses a branch per work package
+(data acquisition, preprocessing, EDA, feature engineering, modelling, evaluation,
+explainability and paper) with merges into \texttt{develop} and \texttt{main}.
+
+\paragraph{Reproducible data acquisition.} The data are downloaded by a GitHub Actions workflow
+rather than on a team member's laptop. The workflow runs \texttt{acquire\_data.py} on a GitHub
+runner and stores the prepared per-source tables on a dedicated \texttt{data-cache} branch,
+together with a manifest that records sources, download dates and row counts. All team members
+therefore work with identical data, and the download can be repeated by anyone.
+
+\paragraph{Testing.} The package has \nTests{} unit tests (\texttt{pytest}) that run
+automatically on every push to \texttt{develop} and \texttt{main}, together with linting. They
+check, among other things, that history features never include the current window, that the
+decayed intensity agrees with \cref{eq:decay}, that the spatial weights are row-normalised, that
+the store returns the right rows, that the prior correction recovers the true rate, that the
+analytical focal-loss gradient matches a numerical derivative, and that the darkness feature
+agrees with known sunrise and sunset times in London.
+
+\subsection{Data Acquisition and Preprocessing}
+
+\paragraph{Study area and grid.} The Greater London boundary was obtained from OpenStreetMap and
+covered with \nCells{} H3 resolution-8 cells (slightly more than the 2{,}200 estimated in
+\cref{sec:dataset}, because cells whose centre lies inside the boundary are included). With
+eight windows per day, each year contains about \nRowsYear{} million cell-windows.
+
+\paragraph{Collisions.} STATS19 files for 2021--2025 were downloaded as yearly files; for
+2017--2020 the DfT now publishes only the combined 1979--latest file, from which the earlier
+years were extracted. After filtering on the Metropolitan and City of London police forces,
+removing records without valid coordinates or time and removing duplicates, \nCollisionsRaw{}
+collisions remained, of which \shareInArea\% fall inside the study area. 2017 is used only as a
+warm-up year for the history features, and 2025 as an additional out-of-time check. The training
+years 2018--2022 contain \nCollTrain{} collisions, the validation year 2023 contains \nCollVal{}
+and the test year 2024 contains \nCollTest{}. The positive rate of cell-windows is
+\posRateTrain\% in the training years and \posRateTest\% in the test year, which confirms the
+extreme imbalance described in G3.
+
+\paragraph{Traffic.} The DfT AADF file provided \nAADFRows{} London rows for \nAADFPoints{}
+count points. For every cell and year we summed vehicle-kilometres (AADF $\times$ link length),
+HGV and two-wheeler shares, pedal cycle counts and the share of estimated (rather than counted)
+values. To keep the feature available in advance, the AADF of year $y-1$ is used for windows in
+year $y$. The DfT table TRA0307 provides hourly traffic indices for each weekday and year; we
+aggregated them into the eight windows and, again, used the previous year's profile. This also
+captures the different traffic pattern of 2020. Exposure then follows \cref{eq:exposure}, with
+$\omega$ defined as seven times the weekly share of traffic in the window, so that it averages
+to one over a week.
+
+\paragraph{Weather.} Hourly temperature, precipitation, snowfall, cloud cover and wind speed for
+2017--2025 were downloaded from the Open-Meteo Historical Weather API for \nWeatherPoints{} grid
+points spaced 0.15$^\circ$ apart over London, and each cell was assigned to its nearest point.
+Values were aggregated to windows (sum for precipitation and snowfall, mean for temperature and
+cloud cover, maximum for wind), and the precipitation of the previous window and of the previous
+24 hours were added as road-surface proxies. The download was split into three-year parts with
+short time-outs, because single long requests occasionally stalled.
+
+\paragraph{Road network.} The drivable OpenStreetMap network of Greater London (\nOSMNodes{}
+nodes and \nOSMEdges{} edges) and \nOSMPois{} points of interest were downloaded with OSMnx. Per
+cell we computed road length by class, junctions with three or more arms, traffic signals,
+crossings, bus stops, roundabouts, schools, pubs and bars, fuel stations and shops, and the share
+of road length tagged with a 20\,mph or lower speed limit.
+
+\subsection{Feature Store}
+
+The \nFeatures{} features of \cref{tab:features} are computed on the full cell $\times$ window
+grid as arrays and written into one memory-mapped file per year, stored feature by feature, with
+rows ordered by window and then by cell. This layout makes it possible to read the training
+subsample and to predict complete years in chunks within the 7\,GB of memory available to us.
+Accident history is computed from cumulative sums of the count matrix, so that the value at
+window $t$ only includes windows before $t$; the decayed intensity uses the recursion
+$h_t = e^{-1/\kappa}(h_{t-1}+N_{t-1})$, which is equivalent to \cref{eq:decay}. Spatial lags
+(\cref{eq:spatiallag}) are sparse matrix products with row-normalised H3 ring weights. The darkness
+feature is the share of each window during which the sun is below the horizon, computed from the
+solar position for London; it replaces the police-recorded light conditions.
+
+\subsection{Model Training}
+
+All models were trained on the training years 2018--2022 with all positive cell-windows and
+$\beta=5\%$ of the negatives, and early stopping or model selection used the validation year 2023
+(all positives and 20\% of negatives). \Cref{tab:hpo} lists the selected configurations.
+
+\begin{itemize}
+\item \textbf{LightGBM} was tuned with Optuna's TPE sampler for \nTrialsLGB{} trials on a smaller
+sample ($\beta=2\%$) to fit the compute budget, with validation PR-AUC as the objective; the final
+model was retrained with the best configuration on the full $\beta=5\%$ sample.
+\item \textbf{XGBoost} was tuned in the same way for \nTrialsXGB{} trials.
+\item \textbf{Random forest}, \textbf{logistic regression} and the \textbf{MLP} were selected from
+small grids (\cref{tab:hpo}). The MLP was implemented in PyTorch, trained with Adam and the weighted
+cross-entropy, and the epoch with the best validation PR-AUC was kept.
+\item \textbf{Historical rate (B0)} is the smoothed rate of positive windows per cell and window of
+the week over the training years.
+\end{itemize}
+
+Because the models are trained on subsampled data and, for most of them, with a positive class
+weight $w_{+}$, the odds they predict are inflated by $w_{+}/\beta$. We therefore apply the prior
+correction of \cref{eq:priorcorr} with an effective rate $\beta_{\text{eff}}=\beta/w_{+}$ and then
+fit the isotonic calibrator on the full validation year. Decision thresholds were fixed on 2023
+(maximum F1) before the test year was evaluated once.
+
+\begin{table*}[t]
+\centering
+\caption{Selected model configurations.}
+\label{tab:hpo}
+\footnotesize
+\begin{tabularx}{\textwidth}{L{2.8cm} L{1.2cm} Y}
+\toprule
+\textbf{Model} & \textbf{Trials} & \textbf{Selected configuration} \\
+\midrule
+\input{generated/table_hpo.tex}
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Deviations from the Proposed Plan}
+
+The implementation follows \cref{sec:proposed} with five deviations, all caused by compute or data
+availability:
+(1) the hyperparameter search used \nTrialsLGB{} trials for LightGBM and \nTrialsXGB{} for XGBoost
+instead of 100, on a smaller training sample;
+(2) the random forest, logistic regression and MLP were tuned on small grids rather than with
+Optuna;
+(3) experiment E6 compares observed window weather with weather from the preceding windows only,
+instead of archived weather forecasts, which are not available for the whole period;
+(4) TreeSHAP was computed on a stratified sample of 20{,}000 test rows instead of all rows;
+(5) confidence intervals use \nBoot{} bootstrap resamples instead of 1{,}000.
+In addition, 2025 data became available and were used as an extra out-of-time test year.
