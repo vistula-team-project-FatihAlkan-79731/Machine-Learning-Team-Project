@@ -403,6 +403,9 @@ def acquire_osm(cfg: dict, cells: pd.DataFrame) -> None:
     log("building drive network with OSMnx")
     g = ox.graph_from_xml(roads, simplify=True, retain_all=True)
     nodes, edges = ox.graph_to_gdfs(g)
+    if "street_count" not in nodes:
+        counts = ox.stats.count_streets_per_node(g)
+        nodes["street_count"] = nodes.index.map(counts).fillna(0)
     log(f"network: {len(nodes)} nodes, {len(edges)} edges")
 
     feats = cells[["cell"]].set_index("cell")
