@@ -44,6 +44,7 @@ VAL_YEAR, TEST_YEAR, EXTRA_YEAR = 2023, 2024, 2025
 BETA = 0.05  # share of negatives kept for training
 BETA_HPO = 0.02  # smaller sample for hyperparameter search
 BETA_VAL = 0.2  # validation subsample for early stopping and search
+ABL_ROUNDS = 800  # tree cap for the E2-E6 variant models (time budget)
 MODELS = [
     "B0_historical_rate",
     "B1_logistic_regression",
@@ -446,7 +447,7 @@ def run_variant(
     va = T.load_sample(store, [va_year], BETA_VAL, features, cell_mask=cell_mask_train)
     if extra_train is not None:
         tr, va = extra_train(tr), extra_train(va)
-    b = T.lgbm_fit(tr, va, params, pw, num_boost_round=3000, objective=objective)
+    b = T.lgbm_fit(tr, va, params, pw, num_boost_round=ABL_ROUNDS, objective=objective)
     out = {
         "features": len(tr.features),
         "train_years": train_years,
