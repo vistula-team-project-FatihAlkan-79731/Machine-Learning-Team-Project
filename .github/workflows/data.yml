@@ -1,0 +1,55 @@
+name: Data acquisition
+
+# Downloads all raw data sources and stores the processed per-source tables on the
+# "data-cache" branch, so that the whole team works with identical data.
+
+on:
+  push:
+    branches: [feature/data-acquisition]
+    paths: ["scripts/acquire_data.py", ".github/workflows/data.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas pyarrow pyyaml requests scikit-learn h3 osmnx geopandas odfpy
+      - name: Download and prepare data
+        run: python scripts/acquire_data.py 2>&1 | tee acquire.log
+      - name: Publish to the data-cache branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/cache/interim /tmp/cache/raw
+          cp -r data/interim/. /tmp/cache/interim/
+          cp data/raw/london_boundary.geojson /tmp/cache/raw/ || true
+          cp acquire.log /tmp/cache/ || true
+          cat > /tmp/cache/README.md <<'MD'
+          # Data cache
+
+          Prepared data for the Urban Accident Risk Prediction System, produced by
+          `scripts/acquire_data.py` (workflow `Data acquisition`). See `interim/manifest.json`.
+
+          Attribution: Department for Transport road safety data and road traffic statistics
+          (Open Government Licence v3.0); weather data by Open-Meteo.com (CC BY 4.0), based on
+          ECMWF / Copernicus reanalysis; map data (c) OpenStreetMap contributors (ODbL).
+          MD
+          cd /tmp/cache
+          git init -q -b data-cache
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Data cache from workflow run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" data-cache
