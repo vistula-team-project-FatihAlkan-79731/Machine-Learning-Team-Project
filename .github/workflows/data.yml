@@ -12,10 +12,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: data-cache
-  cancel-in-progress: false
-
 jobs:
   acquire:
     runs-on: ubuntu-latest
