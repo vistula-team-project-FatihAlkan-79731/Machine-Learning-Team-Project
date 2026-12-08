@@ -49,7 +49,8 @@ def numbers() -> str:
     s += macro("nCollVal", f"{cy['2023']:,}")
     pp = summ["positives_per_year"]
     s += macro("posRateTest", f"{100 * pp['2024'] / rows:.3f}")
-    s += macro("posRateTrain", f"{100 * sum(pp[str(y)] for y in range(2018, 2023)) / (5 * rows):.3f}")
+    train_pos = sum(pp[str(y)] for y in range(2018, 2023))
+    s += macro("posRateTrain", f"{100 * train_pos / (5 * rows):.3f}")
     s += macro("nAADFPoints", f"{src['aadf']['count_points']:,}")
     s += macro("nAADFRows", f"{src['aadf']['rows']:,}")
     s += macro("nWeatherPoints", src["weather"]["points"])

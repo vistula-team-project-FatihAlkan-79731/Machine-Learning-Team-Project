@@ -67,10 +67,17 @@ def main() -> None:
     # ---- traffic ---------------------------------------------------------------
     aadf = pd.read_parquet(interim / "aadf.parquet")
     tr = build.aadf_cell_year(aadf, cells, years_all)
-    profile = load_profile(interim)  # (7, 8) shares, rows = Monday..Sunday
+    profiles = load_profile(interim)  # {year: (7, 8)}, rows = Monday..Sunday
     dow = grid.windows.dayofweek.to_numpy()
     wod = (grid.windows.hour // build.WINDOW_HOURS).to_numpy()
-    share = profile[dow, wod].astype(np.float32)[None, :]
+    yrs = grid.windows.year.to_numpy()
+    share = np.empty(grid.n_windows, dtype=np.float32)
+    prof_years = sorted(profiles)
+    for y in np.unique(yrs):
+        src = max([p for p in prof_years if p <= y - 1], default=prof_years[0])  # previous year
+        m = yrs == y
+        share[m] = profiles[src][dow[m], wod[m]]
+    share = share[None, :]
     ring1 = build.ring_weights(cells, 1)
     ring2 = build.ring_weights(cells, 2)
 
