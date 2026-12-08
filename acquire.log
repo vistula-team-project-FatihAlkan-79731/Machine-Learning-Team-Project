@@ -1,0 +1,11 @@
+[21:28:54] geocoding Greater London boundary
+[21:28:56] 2411 H3 cells
+[21:28:56] downloading https://download.geofabrik.de/europe/united-kingdom/england/greater-london-latest.osm.pbf
+[21:30:02] extract 131 MB, last modified Tue, 08 Dec 2026 00:30:14 GMT
+[21:30:12] building drive network with OSMnx
+[21:31:59] network: 136523 nodes, 316365 edges
+/home/runner/work/Machine-Learning-Team-Project/Machine-Learning-Team-Project/scripts/acquire_data.py:422: UserWarning: Geometry is in a geographic CRS. Results from 'interpolate' are likely incorrect. Use 'GeoSeries.to_crs()' to re-project geometries to a projected CRS before this operation.
+
+  mid = edges.geometry.interpolate(0.5, normalized=True)
+[21:32:55] OSM features for 2411 cells
+[21:32:55] done; failed steps: []

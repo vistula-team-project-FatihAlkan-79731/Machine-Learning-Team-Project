@@ -1,0 +1,56 @@
+{
+  "created_utc": "2026-12-08T21:28:53+00:00",
+  "sources": {
+    "cells": {
+      "n_cells": 2411,
+      "resolution": 8
+    },
+    "weather": {
+      "points": 28,
+      "spacing_deg": 0.15,
+      "variables": [
+        "temperature_2m",
+        "precipitation",
+        "rain",
+        "snowfall",
+        "cloud_cover",
+        "wind_speed_10m"
+      ],
+      "rows": 2208864,
+      "api": "https://archive-api.open-meteo.com/v1/archive"
+    },
+    "osm": {
+      "nodes": 136523,
+      "edges": 316365,
+      "pois": 153165,
+      "features": [
+        "junctions",
+        "traffic_signals",
+        "road_km_motorway",
+        "road_km_trunk",
+        "road_km_primary",
+        "road_km_secondary",
+        "road_km_tertiary",
+        "road_km_residential",
+        "road_km_unclassified",
+        "road_km_total",
+        "share_20mph",
+        "maxspeed_tagged_share",
+        "crossings",
+        "bus_stops",
+        "signals_poi",
+        "roundabouts",
+        "schools",
+        "pubs_bars",
+        "fuel",
+        "shops"
+      ],
+      "osmnx": "2.1.2",
+      "extract": "https://download.geofabrik.de/europe/united-kingdom/england/greater-london-latest.osm.pbf",
+      "extract_last_modified": "Tue, 08 Dec 2026 00:30:14 GMT"
+    }
+  },
+  "previous_runs": [
+    "2026-12-08T20:05:38+00:00"
+  ]
+}
