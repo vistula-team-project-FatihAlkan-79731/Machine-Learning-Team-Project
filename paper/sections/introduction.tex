@@ -1,0 +1,42 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Road traffic collisions are a persistent problem in large cities. In Greater London alone, the
+police record more than 20{,}000 injury collisions every year \cite{tfl2024casualties}. Road safety
+teams, police and city planners have limited resources, so it matters \emph{where} and \emph{when}
+they act. Today, such decisions are often based on lists of historical hotspots, which describe
+where collisions happened in the past but do not consider the conditions that change from hour to
+hour, such as traffic volume, darkness and rain.
+
+Machine learning offers a way to combine these factors. Recent studies predict accident risk on
+citywide grids with deep spatio-temporal networks \cite{yuan2018hetero,bao2019spatiotemporal,
+zhou2020riskoracle,wang2021gsnet}. Our review of this work (\cref{sec:literature,sec:gap}) found six
+gaps that limit their practical use: models are often trained on information that is only known
+after a collision, they rarely combine traffic exposure, weather, time and road design from open
+sources, they are evaluated with metrics and validation schemes that overstate performance on rare
+events, and they neither explain their predictions nor provide calibrated probabilities.
+
+This paper presents the \emph{Urban Accident Risk Prediction System}, which estimates the probability
+of at least one police-reported injury collision for every H3 hexagonal cell of Greater London
+(\nCells{} cells of about 0.74\,km$^2$) and every three-hour window, using only information
+available before the window starts. The system fuses five groups of open data and uses a LightGBM
+model with imbalance handling, probability calibration and TreeSHAP explanations. It is trained on
+2018--2022, tuned on 2023 and evaluated once on 2024, with 2025 as an additional check.
+
+Our contributions are:
+\begin{enumerate}
+\item a reproducible, open-data pipeline that builds a leakage-free cell $\times$ window dataset of
+\nRowsYear{} million rows per year for London from STATS19, DfT traffic counts, Open-Meteo weather
+and OpenStreetMap;
+\item a calibrated and explainable LightGBM risk model, compared with five baselines on a future year
+with block-bootstrap confidence intervals;
+\item eight experiments that link each research gap to measurable evidence, including the effect of
+post-event variables, random splits and the removal of each data group;
+\item risk maps and explanations at cell level that can support the prioritisation of road safety
+measures.
+\end{enumerate}
+
+The remainder of the paper is organised as follows. \Cref{sec:literature} reviews related work and
+\cref{sec:gap} summarises the research gaps. \Cref{sec:proposed} describes the proposed solution and
+\cref{sec:implementation} its implementation. \Cref{sec:results} reports the results,
+\cref{sec:future} outlines future work and \cref{sec:conclusion} concludes.
