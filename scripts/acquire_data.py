@@ -94,25 +94,68 @@ def build_cells(cfg: dict) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # STATS19 collisions
 # ---------------------------------------------------------------------------
+def _all_years_collision_url() -> str | None:
+    """Find the 'Collisions - 1979 - Latest Published Year' file via the GOV.UK content API."""
+    for page in ["statistical-data-sets/road-safety-open-data", "statistics/road-safety-data"]:
+        try:
+            js = get(f"https://www.gov.uk/api/content/government/{page}").json()
+        except Exception:  # noqa: BLE001
+            continue
+        urls = re.findall(r"https://[^\"\\]+\.csv", json.dumps(js))
+        hits = [u for u in urls if "collision" in u and "1979" in u]
+        if hits:
+            return hits[0]
+    return None
+
+
+def _filter_frame(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    df = df.rename(columns={k: v for k, v in stats19.COLUMN_ALIASES.items() if k in df.columns})
+    keep = [c for c in stats19.KEEP_COLUMNS if c in df.columns]
+    optional = ["enhanced_collision_severity", "local_authority_ons_district"]
+    extra = [c for c in optional if c in df]
+    return stats19.filter_police_forces(df[keep + extra], cfg["study_area"]["police_forces"])
+
+
 def acquire_stats19(cfg: dict, cells: pd.DataFrame) -> None:
     import h3
 
-    frames, got = [], []
+    frames, got, missing = [], [], []
     for year in YEARS:
         url = stats19.URL_TEMPLATE.format(year=year)
         r = get(url)
         if r.status_code != 200:
-            log(f"STATS19 {year}: HTTP {r.status_code}, skipped")
+            log(f"STATS19 {year}: HTTP {r.status_code}, will use the 1979-latest file")
+            missing.append(year)
             continue
         df = pd.read_csv(io.BytesIO(r.content), low_memory=False)
-        df = df.rename(columns={k: v for k, v in stats19.COLUMN_ALIASES.items() if k in df.columns})
         log(f"STATS19 {year}: {len(df)} GB collisions, columns {len(df.columns)}")
-        keep = [c for c in stats19.KEEP_COLUMNS if c in df.columns]
-        optional = ["enhanced_collision_severity", "local_authority_ons_district"]
-        extra = [c for c in optional if c in df]
-        df = stats19.filter_police_forces(df[keep + extra], cfg["study_area"]["police_forces"])
-        frames.append(df)
+        frames.append(_filter_frame(df, cfg))
         got.append(year)
+    if missing:
+        url = _all_years_collision_url()
+        log(f"1979-latest collision file: {url}")
+        if url:
+            path = RAW / "collisions_1979_latest.csv"
+            RAW.mkdir(parents=True, exist_ok=True)
+            with requests.get(url, headers=HEADERS, stream=True, timeout=600) as resp:
+                resp.raise_for_status()
+                with open(path, "wb") as fh:
+                    for chunk in resp.iter_content(chunk_size=1 << 22):
+                        fh.write(chunk)
+            log(f"downloaded {path.stat().st_size / 1e9:.2f} GB")
+            for chunk in pd.read_csv(path, chunksize=500_000, low_memory=False):
+                chunk = chunk.rename(
+                    columns={k: v for k, v in stats19.COLUMN_ALIASES.items() if k in chunk}
+                )
+                yc = "collision_year" if "collision_year" in chunk else None
+                if yc is None:
+                    continue
+                sub = chunk[pd.to_numeric(chunk[yc], errors="coerce").isin(missing)]
+                if len(sub):
+                    frames.append(_filter_frame(sub, cfg))
+            got += missing
+            path.unlink()
+            MANIFEST["sources"]["stats19_all_years_url"] = url
     data = stats19.clean_collisions(pd.concat(frames, ignore_index=True))
     data["cell"] = [
         h3.latlng_to_cell(a, b, cfg["grid"]["h3_resolution"])
@@ -292,11 +335,32 @@ def acquire_osm(cfg: dict, cells: pd.DataFrame) -> None:
     import h3
     import osmnx as ox
 
-    ox.settings.requests_timeout = 600
+    ox.settings.requests_timeout = 900
     res = cfg["grid"]["h3_resolution"]
     place = "Greater London, United Kingdom"
-    log("downloading OSM drive network")
-    g = ox.graph_from_place(place, network_type="drive", simplify=True)
+    endpoints = [
+        "https://overpass-api.de/api",
+        "https://overpass.kumi.systems/api",
+        "https://overpass.private.coffee/api",
+        "https://maps.mail.ru/osm/tools/overpass/api",
+    ]
+
+    def with_retries(fn, what):
+        for rnd in range(3):
+            for ep in endpoints:
+                ox.settings.overpass_url = ep
+                try:
+                    log(f"{what} via {ep} (round {rnd + 1})")
+                    return fn()
+                except Exception as exc:  # noqa: BLE001
+                    log(f"{what} failed via {ep}: {str(exc)[:150]}")
+                    time.sleep(30)
+            time.sleep(300)
+        raise RuntimeError(f"{what} failed on all endpoints")
+
+    g = with_retries(
+        lambda: ox.graph_from_place(place, network_type="drive", simplify=True), "drive network"
+    )
     nodes, edges = ox.graph_to_gdfs(g)
     log(f"network: {len(nodes)} nodes, {len(edges)} edges")
 
@@ -354,8 +418,7 @@ def acquire_osm(cfg: dict, cells: pd.DataFrame) -> None:
         "amenity": ["school", "pub", "bar", "nightclub", "fuel"],
         "shop": True,
     }
-    log("downloading OSM POIs")
-    pois = ox.features_from_place(place, tags=tags)
+    pois = with_retries(lambda: ox.features_from_place(place, tags=tags), "POIs")
     cent = pois.geometry.representative_point()
     pois["cell"] = [h3.latlng_to_cell(p.y, p.x, res) for p in cent]
 
@@ -391,6 +454,15 @@ def main() -> None:
     args = parser.parse_args()
     cfg = load_config()
     OUT.mkdir(parents=True, exist_ok=True)
+    old = OUT / "manifest.json"
+    if old.exists():
+        previous = json.loads(old.read_text())
+        MANIFEST["sources"] = previous.get("sources", {})
+        MANIFEST["previous_runs"] = previous.get("previous_runs", []) + [
+            previous.get("created_utc")
+        ]
+        for k in [k for k in MANIFEST["sources"] if k.endswith("_error")]:
+            MANIFEST["sources"].pop(k)
     cells = build_cells(cfg)
     steps = {
         "stats19": acquire_stats19,

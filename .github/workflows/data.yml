@@ -6,11 +6,15 @@ name: Data acquisition
 on:
   push:
     branches: [feature/data-acquisition]
-    paths: ["scripts/acquire_data.py", ".github/workflows/data.yml"]
+    paths: ["scripts/acquire_data.py", ".github/workflows/data.yml", ".github/data-steps.txt"]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: data-cache
+  cancel-in-progress: false
 
 jobs:
   acquire:
@@ -25,8 +29,17 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install numpy pandas pyarrow pyyaml requests scikit-learn h3 osmnx geopandas odfpy
+      - name: Restore the existing data cache
+        run: |
+          if git fetch --depth 1 origin data-cache; then
+            mkdir -p data/interim data/raw /tmp/old
+            git --work-tree=/tmp/old checkout FETCH_HEAD -- . || true
+            cp -r /tmp/old/interim/. data/interim/ 2>/dev/null || true
+            cp -r /tmp/old/raw/. data/raw/ 2>/dev/null || true
+            ls -la data/interim
+          fi
       - name: Download and prepare data
-        run: python scripts/acquire_data.py 2>&1 | tee acquire.log
+        run: python scripts/acquire_data.py --only $(cat .github/data-steps.txt) 2>&1 | tee acquire.log
       - name: Publish to the data-cache branch
         if: always()
         env:
