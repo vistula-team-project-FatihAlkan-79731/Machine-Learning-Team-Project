@@ -16,9 +16,9 @@ repository. The formal version with full citations is the LaTeX paper (ACM confe
 [Overleaf](https://www.overleaf.com/project/6b060c04e2ca21afb91b3d88/share#e13afaa6995383fe55032fde3958ebc94222bf5a139b3d31));
 the presentation is in [`presentations/proposed-solution/`](presentations/proposed-solution/).
 
-> **Status:** proposal stage. The approach is designed and documented, and the first parts of
-> the code are implemented and tested. **No experimental results exist yet.** All improvements
-> below are expected, not demonstrated.
+> **Status (December 2026):** implementation and experiments completed. The sections below
+> describe the design as proposed; the measured results are in the [README](README.md#results),
+> in [`results/`](results/) and in the Results section of the paper.
 
 ## Contents
 

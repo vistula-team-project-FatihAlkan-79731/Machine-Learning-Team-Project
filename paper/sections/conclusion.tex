@@ -1,0 +1,31 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper presented an Urban Accident Risk Prediction System for Greater London that estimates,
+for every H3 cell and three-hour window, the probability of at least one police-reported injury
+collision. The system was designed around six gaps identified in the literature: it uses only
+information available before the window starts, fuses five groups of open data, handles an
+extreme class imbalance with subsampling, class weighting and prior correction, is validated on a
+held-out future year, is explained with TreeSHAP and produces calibrated probabilities. The whole
+pipeline, from data acquisition to the paper's tables, is open and reproducible.
+
+On the test year 2024, where only \posRateTest\% of the \nRowsYear{} million cell-windows contain a
+collision, the proposed LightGBM model reached a PR-AUC of \lgbPRAUC{} and a ROC-AUC of
+\lgbROCAUC. Flagging the 5\% of cell-windows with the highest predicted risk captures
+\lgbRfivePct\% of all collision windows, against \bzeroRfivePct\% for a historical-rate baseline,
+and the performance held on the unseen year 2025. Gradient boosting was clearly better than the
+historical, linear and random-forest baselines, but LightGBM and XGBoost performed equally well
+within the bootstrap uncertainty, so the choice between them is a matter of training speed and
+tooling rather than accuracy. The experiments showed that time-of-day and accident history are the most informative feature
+groups, that the feature groups overlap strongly, that the model can be used without weather
+forecasts, that it generalises to areas it has not seen, and that random splits and
+post-collision police attributes would have produced misleadingly optimistic results.
+
+The results also show the limits of the task. Absolute precision remains low because collisions
+in a single cell and three-hour window are rare and largely random events, so the system is
+best used to rank places and times for prevention, patrols and inspections rather than to
+predict individual collisions. Calibration turned out to be essential: models trained on
+subsampled data overestimated the risk several-fold until prior correction and isotonic
+regression were applied. Finally, the interactive risk map built on the calibrated predictions
+shows how such a model can be made accessible to non-specialist users together with an
+explanation of each prediction.

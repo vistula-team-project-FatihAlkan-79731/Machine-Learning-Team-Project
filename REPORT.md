@@ -1,4 +1,13 @@
-# Progress Report — Proposed Solution Stage
+# Progress Report
+
+> **Final stage (December 2026):** the full pipeline is implemented (data acquisition, feature
+> store with 55 features, six models, experiments E1–E8), the interactive risk map is in
+> [`docs/app/`](docs/app/) and the paper is complete. On the test year 2024 LightGBM reaches
+> PR-AUC 0.0140 and ROC-AUC 0.822; the top 5% of cell-windows contain 29.2% of all collision
+> windows (historical-rate baseline: 26.1%). See the [README](README.md#results) for details.
+> The report below documents the earlier Proposed Solution stage.
+
+## Proposed Solution Stage
 
 **Project:** Urban Accident Risk Prediction System
 **Course work:** Machine Learning Team Project

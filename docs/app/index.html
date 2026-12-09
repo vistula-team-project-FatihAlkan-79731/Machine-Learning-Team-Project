@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urban Accident Risk Prediction System — London risk map</title>
+<meta name="claude:search" content="Interactive map of predicted road collision risk for hexagonal grid cells across a city, one map per date and three-hour window. Pick a date and time, see risk colours, observed collisions and the highest-risk cells, and click a cell for its explanation. A risk heat map and model performance summary.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --ink:#1f2933; --muted:#616e7c; --line:#e4e7eb; --bg:#f7f8fa; --accent:#c0392b; --blue:#1f5faa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  header .sub { font-size:12px; color:var(--muted); }
+  nav button { border:none; background:none; padding:8px 12px; font-size:13px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; }
+  nav button.active { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
+  main { display:grid; grid-template-columns: 330px 1fr 320px; height: calc(100vh - 56px); }
+  .panel { background:#fff; border-right:1px solid var(--line); overflow:auto; padding:14px 16px; }
+  .panel.right { border-right:none; border-left:1px solid var(--line); }
+  #map { height:100%; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:16px 0 8px; }
+  h2:first-child { margin-top:0; }
+  label { font-size:13px; display:block; margin:8px 0 4px; }
+  input[type=date], select { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:13px; }
+  .btn:hover { background:var(--bg); }
+  .check { display:flex; gap:8px; align-items:center; font-size:13px; margin:6px 0; }
+  .kpi { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+  .kpi div { background:var(--bg); border-radius:8px; padding:8px 10px; }
+  .kpi b { display:block; font-size:18px; }
+  .kpi span { font-size:11px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  td, th { padding:4px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor:pointer; } tr.click:hover { background:var(--bg); }
+  .bar { height:10px; border-radius:2px; display:inline-block; vertical-align:middle; }
+  .muted { color:var(--muted); font-size:12px; }
+  .legend { background:#fff; padding:8px 10px; border-radius:6px; font-size:11.5px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .legend .scale { width:170px; height:10px; background:linear-gradient(90deg,#ffffcc,#fed976,#fd8d3c,#e31a1c,#800026); border-radius:2px; }
+  .legend .ticks { display:flex; justify-content:space-between; }
+  .shap-row { display:grid; grid-template-columns: 92px 1fr 52px; gap:6px; align-items:center; font-size:12.5px; margin:3px 0; }
+  .shap-track { position:relative; height:12px; background:var(--bg); border-radius:2px; }
+  .shap-track i { position:absolute; top:0; height:12px; border-radius:2px; }
+  .shap-track::after { content:""; position:absolute; left:50%; top:-2px; bottom:-2px; width:1px; background:#9aa5b1; }
+  .tab { display:none; } .tab.active { display:block; }
+  #about { padding:24px 32px; max-width:900px; overflow:auto; height:calc(100vh - 56px); }
+  #about p, #about li { font-size:14px; line-height:1.55; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:10px; background:#fdecea; color:var(--accent); font-size:12px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; height:auto; } #map { height:60vh; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Urban Accident Risk Prediction System</h1>
+    <div class="sub">Predicted probability of at least one injury collision per H3 cell and 3-hour window · Greater London · test year 2024</div>
+  </div>
+  <nav>
+    <button class="active" data-tab="mapview">Risk map</button>
+    <button data-tab="about">Model &amp; method</button>
+  </nav>
+</header>
+
+<div id="mapview" class="tab active">
+<main>
+  <section class="panel">
+    <h2>Time</h2>
+    <label for="date">Date (2024)</label>
+    <div class="row">
+      <button class="btn" id="prevDay" title="Previous day">&#8592;</button>
+      <input type="date" id="date" min="2024-01-01" max="2024-12-31" value="2024-11-29">
+      <button class="btn" id="nextDay" title="Next day">&#8594;</button>
+    </div>
+    <label for="win">Time window</label>
+    <select id="win"></select>
+
+    <h2>Display</h2>
+    <div class="check"><input type="checkbox" id="showObs" checked><label for="showObs" style="margin:0">Show observed collisions</label></div>
+    <div class="check"><input type="checkbox" id="showTop"><label for="showTop" style="margin:0">Highlight alert cells (top 5% of 2024)</label></div>
+    <div class="check"><input type="checkbox" id="relScale"><label for="relScale" style="margin:0">Colour relative to this window</label></div>
+
+    <h2>This window</h2>
+    <div class="kpi">
+      <div><b id="kExpected">–</b><span>expected collision windows (sum of risks)</span></div>
+      <div><b id="kObserved">–</b><span>cells with an observed collision</span></div>
+      <div><b id="kAlert">–</b><span>alert cells (top 5%)</span></div>
+      <div><b id="kCaptured">–</b><span>observed collisions inside alert cells</span></div>
+    </div>
+
+    <h2>Highest predicted risk</h2>
+    <table id="topTable"><thead><tr><th>#</th><th>Cell</th><th class="num">Risk</th><th class="num">Obs.</th></tr></thead><tbody></tbody></table>
+    <p class="muted">Click a row or a cell on the map for details.</p>
+  </section>
+
+  <div id="map"></div>
+
+  <section class="panel right" id="detail">
+    <h2>Selected cell</h2>
+    <div id="cellInfo" class="muted">Click a hexagon on the map.</div>
+  </section>
+</main>
+</div>
+
+<div id="about" class="tab"></div>
+
+<script>
+const GROUP_LABEL = {hist:"Accident history", traffic:"Traffic", weather:"Weather", time:"Time & calendar", road:"Road & POI"};
+const GROUP_COLOR = {hist:"#1f5faa", traffic:"#7b4fa0", weather:"#0f8b8d", time:"#d98c1f", road:"#6b8e23"};
+const WINDOWS = ["00:00–03:00","03:00–06:00","06:00–09:00","09:00–12:00","12:00–15:00","15:00–18:00","18:00–21:00","21:00–24:00"];
+let META, CELLS, RISK, OBS = new Set(), SHAP = {}, map, layers = [], obsLayer, selected = null;
+
+const $ = id => document.getElementById(id);
+function riskOf(q) { return q === 0 ? 0 : Math.pow(10, META.q_lo + (q / 255) * (META.q_hi - META.q_lo)); }
+function pct(p, d=2) { return (100 * p).toFixed(d) + "%"; }
+function colorFor(x) { // x in [0,1]
+  const stops = [[255,255,204],[254,217,118],[253,141,60],[227,26,28],[128,0,38]];
+  const t = Math.max(0, Math.min(1, x)) * (stops.length - 1), i = Math.min(Math.floor(t), stops.length - 2), f = t - i;
+  const c = stops[i].map((v, k) => Math.round(v + f * (stops[i+1][k] - v)));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function windowIndex() {
+  const d = new Date($("date").value + "T00:00:00Z");
+  const day = Math.round((d - Date.UTC(2024,0,1)) / 86400000);
+  return day * 8 + Number($("win").value);
+}
+
+async function loadRisk(url) {
+  const img = new Image(); img.src = url; await img.decode();
+  const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext("2d", { willReadFrequently: true, colorSpace: "srgb" }); ctx.drawImage(img, 0, 0);
+  const rgba = ctx.getImageData(0, 0, img.width, img.height).data, out = new Uint8Array(img.width * img.height);
+  for (let i = 0; i < out.length; i++) out[i] = rgba[4 * i];
+  return out;
+}
+
+async function load() {
+  const [meta, cells, buf, obs, shap] = await Promise.all([
+    fetch("data/meta.json").then(r => r.json()),
+    fetch("data/cells.json").then(r => r.json()),
+    loadRisk("data/risk_2024.png"),
+    fetch("data/collisions_2024.json").then(r => r.json()),
+    fetch("data/shap_top.json").then(r => r.json()).catch(() => ({})),
+  ]);
+  META = meta; CELLS = cells; RISK = buf; SHAP = shap;
+  obs.forEach(k => OBS.add(k));
+  WINDOWS.forEach((w, i) => { const o = document.createElement("option"); o.value = i; o.textContent = w; $("win").appendChild(o); });
+  $("win").value = 5;
+  initMap(); renderAbout(); update();
+}
+
+function initMap() {
+  map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 }).setView([51.505, -0.11], 10.25);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 18 }).addTo(map);
+  CELLS.forEach((c, i) => {
+    const poly = L.polygon(c.b, { weight: 0.3, color: "#888", fillOpacity: 0.72 });
+    poly.on("click", () => selectCell(i));
+    poly.addTo(map); layers.push(poly);
+  });
+  obsLayer = L.layerGroup().addTo(map);
+  const legend = L.control({ position: "bottomleft" });
+  legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.id = "legend"; return d; };
+  legend.addTo(map);
+}
+
+function update() {
+  const w = windowIndex(), C = CELLS.length, base = w * C;
+  const vals = new Float64Array(C);
+  for (let c = 0; c < C; c++) vals[c] = riskOf(RISK[base + c]);
+  const rel = $("relScale").checked;
+  const vmax = rel ? Math.max(...vals) : META.color_max;
+  const thr = META.alert_threshold;
+  let expected = 0, nObs = 0, nAlert = 0, nCapt = 0;
+  obsLayer.clearLayers();
+  for (let c = 0; c < C; c++) {
+    const p = vals[c]; expected += p;
+    const isObs = OBS.has(base + c), isAlert = p >= thr;
+    if (isObs) nObs++; if (isAlert) nAlert++; if (isObs && isAlert) nCapt++;
+    const x = Math.log10(1 + 99 * Math.min(p / vmax, 1)) / 2;
+    const showTop = $("showTop").checked;
+    layers[c].setStyle({
+      fillColor: colorFor(x),
+      weight: showTop && isAlert ? 1.6 : (selected === c ? 2 : 0.3),
+      color: showTop && isAlert ? "#111" : (selected === c ? "#1f5faa" : "#999"),
+    });
+    if (isObs && $("showObs").checked) {
+      L.circleMarker([CELLS[c].lat, CELLS[c].lng], { radius: 4.5, color: "#111", weight: 1.5, fillColor: "#fff", fillOpacity: 0.9 })
+        .bindTooltip("Observed collision").addTo(obsLayer);
+    }
+  }
+  $("kExpected").textContent = expected.toFixed(1);
+  $("kObserved").textContent = nObs;
+  $("kAlert").textContent = nAlert;
+  $("kCaptured").textContent = nObs ? `${nCapt} / ${nObs}` : "–";
+  $("legend").innerHTML = `<b>Predicted risk</b><div class="scale"></div><div class="ticks"><span>0</span><span>${pct(vmax * 0.1, 1)}</span><span>≥ ${pct(vmax, 1)}</span></div>
+    <div class="muted" style="margin-top:4px">○ observed collision${$("showTop").checked ? " · bold outline = alert cell" : ""}</div>`;
+  const order = Array.from(vals.keys()).sort((a, b) => vals[b] - vals[a]).slice(0, 12);
+  $("topTable").querySelector("tbody").innerHTML = order.map((c, k) =>
+    `<tr class="click" data-c="${c}"><td>${k+1}</td><td>${CELLS[c].area || CELLS[c].id.slice(0, 9)}</td><td class="num">${pct(vals[c])}</td><td class="num">${OBS.has(base + c) ? "●" : ""}</td></tr>`).join("");
+  document.querySelectorAll("#topTable tr.click").forEach(tr => tr.onclick = () => selectCell(Number(tr.dataset.c), true));
+  if (selected !== null) selectCell(selected, false);
+}
+
+function selectCell(c, pan = false) {
+  if (selected !== null && selected !== c) layers[selected].setStyle({ weight: 0.3, color: "#999" });
+  selected = c;
+  const w = windowIndex(), C = CELLS.length, key = w * C + c, p = riskOf(RISK[key]), cell = CELLS[c];
+  layers[c].setStyle({ weight: 2.2, color: "#1f5faa" });
+  if (pan) map.panTo([cell.lat, cell.lng]);
+  let rank = 1; for (let j = 0; j < C; j++) if (riskOf(RISK[w * C + j]) > p) rank++;
+  const s = SHAP[key];
+  let shapHtml = `<p class="muted">Feature explanations are stored for the highest-risk cell-windows of 2024 (top 0.1%). This cell-window is not among them.</p>`;
+  if (s) {
+    const m = Math.max(...s.map(Math.abs), 0.01);
+    shapHtml = META.groups.map((g, i) => {
+      const v = s[i], wdt = 50 * Math.abs(v) / m, left = v >= 0 ? 50 : 50 - wdt;
+      return `<div class="shap-row"><span>${GROUP_LABEL[g]}</span><span class="shap-track"><i style="left:${left}%;width:${wdt}%;background:${GROUP_COLOR[g]}"></i></span><span class="num" style="text-align:right">${v >= 0 ? "+" : ""}${v.toFixed(2)}</span></div>`;
+    }).join("") + `<p class="muted">TreeSHAP contributions in log-odds, summed per feature group. Positive values raise the risk relative to the average cell-window.</p>`;
+  }
+  const r = cell.road, rows = [
+    ["Road length (km)", r.road_km_total], ["Junctions (3+ arms)", r.junctions], ["Traffic signals", r.traffic_signals],
+    ["Crossings", r.crossings], ["Bus stops", r.bus_stops], ["Pubs and bars", r.pubs_bars], ["Shops", r.shops],
+    ["Share of 20 mph roads", r.share_20mph == null ? "–" : pct(r.share_20mph, 0)],
+    ["Daily vehicle-km (AADF 2023)", cell.vkm ? Math.round(cell.vkm).toLocaleString() : "no count point"],
+    ["Collisions 2018–2022 (training)", cell.train_coll], ["Collision windows in 2024", cell.obs2024],
+  ];
+  $("cellInfo").innerHTML = `
+    <div class="kpi" style="margin-bottom:10px">
+      <div><b>${pct(p)}</b><span>predicted risk, ${$("date").value} ${WINDOWS[$("win").value]}</span></div>
+      <div><b>${rank}</b><span>rank among ${C} cells</span></div>
+    </div>
+    <div>${OBS.has(key) ? '<span class="pill">collision observed in this window</span>' : '<span class="muted">no collision recorded in this window</span>'}</div>
+    <h2>Why this risk?</h2>${shapHtml}
+    <h2>Cell characteristics</h2>
+    <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td class="num">${typeof v === "number" ? (Number.isInteger(v) ? v : v.toFixed(1)) : v}</td></tr>`).join("")}</table>
+    <p class="muted">H3 cell ${cell.id} · ${cell.lat.toFixed(4)}, ${cell.lng.toFixed(4)}</p>`;
+}
+
+function renderAbout() {
+  const m = META.metrics, rows = META.models.map(x => `<tr><td>${x.name}</td><td class="num">${x.pr_auc.toFixed(4)}</td><td class="num">${x.roc_auc.toFixed(3)}</td><td class="num">${pct(x.recall_at_5pct, 1)}</td><td class="num">${x.brier.toFixed(5)}</td></tr>`).join("");
+  $("about").innerHTML = `
+  <h2>What the map shows</h2>
+  <p>For every H3 hexagon (resolution 8, about 0.74 km²) in Greater London and every three-hour window of the test year 2024, the model estimates the probability that at least one police-reported injury collision occurs. Only information available before the window starts is used, except the weather of the window itself (in practice this would come from a forecast). Probabilities are calibrated, so a value of 5% means that about one in twenty such cell-windows had a collision.</p>
+  <h2>Data</h2>
+  <ul><li>STATS19 road safety data, Department for Transport (2017–2025)</li><li>DfT road traffic statistics: annual average daily flow and table TRA0307</li><li>Open-Meteo historical weather (hourly, 28 grid points)</li><li>OpenStreetMap road network and points of interest (Geofabrik extract)</li></ul>
+  <h2>Model</h2>
+  <p>LightGBM gradient boosted trees trained on 2018–2022 (all collision windows and 5% of the others), tuned on 2023 with Optuna, corrected for subsampling and calibrated with isotonic regression. Explanations use TreeSHAP.</p>
+  <h2>Test-year performance (2024, ${META.positive_rate_pct} of cell-windows have a collision)</h2>
+  <table style="max-width:640px"><thead><tr><th>Model</th><th class="num">PR-AUC</th><th class="num">ROC-AUC</th><th class="num">Recall@5%</th><th class="num">Brier</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="muted">Recall@5%: share of all collision windows that fall into the 5% of cell-windows with the highest predicted risk.</p>
+  <h2>Project</h2>
+  <p>Machine Learning Team Project, Group 11, Vistula University: Fatih Alkan, Denzel Blessing Sibanda, Solomon Mbedzi, Helin Agze Gulec, Furkan Çokpınar. Code, data pipeline and paper: <a href="${META.repo}">${META.repo}</a>.</p>`;
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === b.dataset.tab));
+  if (b.dataset.tab === "mapview") setTimeout(() => map.invalidateSize(), 50);
+});
+["date", "win", "showObs", "showTop", "relScale"].forEach(id => $(id).addEventListener("change", update));
+function shiftDay(k) {
+  const d = new Date($("date").value + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + k);
+  const s = d.toISOString().slice(0, 10); if (s >= "2024-01-01" && s <= "2024-12-31") { $("date").value = s; update(); }
+}
+$("prevDay").onclick = () => shiftDay(-1); $("nextDay").onclick = () => shiftDay(1);
+load().catch(e => { document.body.insertAdjacentHTML("afterbegin", `<p style="padding:12px;color:#c0392b">Could not load data: ${e}. Open the page through a web server (e.g. GitHub Pages or <code>python -m http.server</code>).</p>`); });
+</script>
+</body>
+</html>

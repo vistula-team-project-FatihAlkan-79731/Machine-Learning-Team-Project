@@ -1,0 +1,174 @@
+\section{Results}
+\label{sec:results}
+
+All numbers in this section refer to the full, unsubsampled test year 2024
+(\nRowsYear{} million cell-windows, \nCollTest{} recorded collisions; \posRateTest\% of the cell-windows
+contain at least one collision) unless a table says otherwise. The test year was evaluated once, after all model
+choices had been fixed on the 2023 validation year.
+
+\subsection{Exploratory analysis}
+
+Collisions are strongly concentrated in space and time. The 10\% of cells with the most
+collisions in the training years account for \shareTopTen\% of all collisions, and collision
+counts per cell show clear positive spatial autocorrelation (Moran's $I=\moransI$,
+$p=\moransP$). The busiest hour of the day starts at \peakHour{}:00
+(Figure~\ref{fig:eda}). These two observations motivate the history and spatial-lag features
+and the cyclic time-of-day encoding.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/results/eda_weekday_hour.pdf}
+  \caption{Collisions per hour of the day and day of the week, Greater London, 2018--2022.}
+  \Description{Heat map of collision counts by hour and weekday, with peaks in the weekday
+  afternoon rush hours.}
+  \label{fig:eda}
+\end{figure}
+
+\subsection{E1: Model comparison}
+
+Table~\ref{tab:e1} compares the proposed LightGBM model with the five baselines. LightGBM reaches
+a PR-AUC of \lgbPRAUC{}, \liftPRAUC{} times the positive rate and \relGainBzero\% above the
+historical-rate baseline B0 (PR-AUC \bzeroPRAUC). Ranking quality is what matters for patrol and
+inspection planning: the 5\% of cell-windows with the highest predicted risk contain
+\lgbRfivePct\% of all collision windows of 2024, compared with \bzeroRfivePct\% for B0. The
+confidence intervals of the PR-AUC difference to LightGBM come from a moving-block bootstrap
+over days (\nBoot{} resamples, 7-day blocks). Figure~\ref{fig:pr} shows the precision--recall
+curves and the share of collisions captured as a function of the share of cell-windows flagged.
+All learned models clearly beat B0, and the gradient boosting models are better than logistic
+regression and the random forest. The difference between LightGBM and XGBoost, however, is not
+significant: its bootstrap interval includes zero. Absolute precision is low for every model,
+because collisions in a single cell and three-hour window are rare events with a large random
+component; the models are useful for ranking, not for predicting individual collisions.
+
+\begin{table*}[t]
+  \caption{E1: Test-year (2024) performance on all \nRowsYear{} million cell-windows. $\Delta$PR-AUC is
+  the difference to LightGBM with a 95\% moving-block bootstrap interval.}
+  \label{tab:e1}
+  \small
+  \begin{tabular}{lrrrrrrrr}
+    \toprule
+    Model & PR-AUC & ROC-AUC & R@1\% & R@5\% & R@10\% & F1 & Brier & $\Delta$PR-AUC [95\% CI] \\
+    \midrule
+    \tableinput{generated/table_e1.tex}
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/results/res_pr_and_capture.pdf}
+  \caption{Left: precision--recall curves on 2024. Right: share of collision windows captured
+  when the given share of cell-windows with the highest predicted risk is flagged.}
+  \Description{Precision-recall curves and capture curves for all models; the gradient boosting
+  models lie above the baselines.}
+  \label{fig:pr}
+\end{figure}
+
+The model also transfers to 2025, a year never used for any decision: PR-AUC
+\lgbPRAUCextra{} and Recall@5\% \lgbRfiveExtra{}.
+
+\subsection{E2--E6: Design choices and robustness}
+
+Table~\ref{tab:variants} summarises the experiments linked to the gaps in
+Section~\ref{sec:gap}; each variant changes one element of the main design and is retrained with
+the same hyperparameters. Table~\ref{tab:subsampled} reports the two designs that cannot be
+evaluated on the full test grid and are therefore compared on the subsampled 2024 data.
+
+\input{sections/results_interpretation}
+
+\begin{table}[t]
+  \caption{E2--E6: Variants evaluated on all 2024 cell-windows (backtests on the stated year).}
+  \label{tab:variants}
+  \small
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{llrrr}
+    \toprule
+    Variant & Gap & PR-AUC & ROC & R@5\% \\
+    \midrule
+    \tableinput{generated/table_variants.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[t]
+  \caption{Designs compared on subsampled 2024 data ($\beta=0.02$); values are not comparable
+  with Table~\ref{tab:e1}.}
+  \label{tab:subsampled}
+  \footnotesize
+  \begin{tabular}{llrr}
+    \toprule
+    Design & Gap & PR-AUC & ROC \\
+    \midrule
+    \tableinput{generated/table_subsampled.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/results/res_ablation.pdf}
+  \caption{E3: Change in test PR-AUC when one feature group is removed.}
+  \Description{Bar chart of the PR-AUC loss per removed feature group.}
+  \label{fig:ablation}
+\end{figure}
+
+\subsection{E7: Calibration}
+
+Table~\ref{tab:calibration} shows that the raw scores of models trained on subsampled data
+overestimate the risk by an order of magnitude. Prior correction removes most of this bias, and
+isotonic regression fitted on 2023 brings the expected calibration error close to zero
+(Figure~\ref{fig:reliability}). The calibrated LightGBM probabilities can therefore be read as
+collision probabilities, which the interactive map relies on.
+
+\begin{table}[t]
+  \caption{E7: Brier score and expected calibration error (ECE, 15 bins) on 2024.}
+  \label{tab:calibration}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    & \multicolumn{2}{c}{Raw} & \multicolumn{2}{c}{Prior corr.} & \multicolumn{2}{c}{Isotonic} \\
+    Model & Brier & ECE & Brier & ECE & Brier & ECE \\
+    \midrule
+    \tableinput{generated/table_calibration.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/results/res_reliability.pdf}
+  \caption{Reliability diagram of LightGBM on 2024 before and after calibration.}
+  \Description{Reliability curves; the isotonic curve follows the diagonal.}
+  \label{fig:reliability}
+\end{figure}
+
+\subsection{E8: Explanations}
+
+Figure~\ref{fig:shap} ranks the features by mean absolute TreeSHAP value on a stratified sample of
+20{,}000 cell-windows of 2024 (5{,}000 with a collision). The one-year decayed collision intensity
+of the cell is by far the most important feature, followed by the national time-of-day traffic
+profile, the one-year collision count and the window of the day. Road features describing
+pedestrian activity and conflict points (crossings, junctions, signals, bus stops and shops) are
+the next most important group, while weather features have small contributions, in line with
+E3 and E6. Figure~\ref{fig:riskmap} maps the average predicted risk: it is highest in central
+London and along the main radial roads. The same explanations are available per cell and window
+in the interactive risk map.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/results/res_shap.pdf}
+  \caption{E8: Mean absolute TreeSHAP value of the 15 most important features (2024 sample).}
+  \Description{Horizontal bar chart of feature importance.}
+  \label{fig:shap}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/results/res_risk_map.pdf}
+  \caption{Mean calibrated predicted risk per H3 cell in 2024.}
+  \Description{Map of Greater London with high predicted risk in central London and along major
+  roads.}
+  \label{fig:riskmap}
+\end{figure}
