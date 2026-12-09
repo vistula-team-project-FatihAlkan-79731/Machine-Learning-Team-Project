@@ -22,9 +22,8 @@ The page must be served over HTTP (not opened as a file) because it loads its da
 
 ## Online
 
-When GitHub Pages is enabled for this repository (Settings → Pages → *Deploy from a branch*,
-branch `main`, folder `/docs`), the map is available at
-`https://<owner>.github.io/Machine-Learning-Team-Project/app/`.
+The map is published with GitHub Pages (branch `main`, folder `/docs`) at
+https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Project/app/
 
 ## Data files (`data/`)
 
