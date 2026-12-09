@@ -64,7 +64,7 @@ input[type=date]{flex:1;border:1px solid var(--line);border-radius:8px;padding:8
 .chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip[aria-pressed=true] small{color:#cfc9bd}
 .legend-list{display:grid;gap:5px;margin:4px 0 10px}
-.lg{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;font-size:13.5px}
+.lg{display:grid;grid-template-columns:22px 74px 1fr;gap:8px;align-items:center;font-size:13.5px}
 .sw{width:22px;height:16px;border-radius:3px;border:1px solid rgba(0,0,0,.12)}
 .lg span:last-child{color:var(--muted);font-size:12.5px}
 .tog{display:flex;gap:8px;align-items:center;font-size:14px;margin:5px 0;cursor:pointer}
@@ -106,7 +106,7 @@ input[type=date]{flex:1;border:1px solid var(--line);border-radius:8px;padding:8
     <div class="legend-list" id="legend"></div>
     <label class="tog"><input type="checkbox" id="showObs" checked> Show collisions that really happened (●)</label>
     <label class="tog"><input type="checkbox" id="showTop"> Outline the warning hotspots (top 5%)</label>
-    <label class="tog"><input type="checkbox" id="showNames" checked> Show borough names</label>
+    <label class="tog"><input type="checkbox" id="showNames" checked> Show borough names (zoom in)</label>
 
     <div class="step"><b>4</b>In this 3-hour window</div>
     <div class="sum" id="summary">Loading the map data…</div>
@@ -127,6 +127,7 @@ input[type=date]{flex:1;border:1px solid var(--line);border-radius:8px;padding:8
   .clock b{font-size:18px;display:block}
   .bname{font-size:11px;font-weight:600;color:#3a3f48;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;text-align:center;pointer-events:none}
   .leaflet-tooltip{font-family:'Schibsted Grotesk',Arial,sans-serif}
+  .leaflet-tile-pane{filter:grayscale(.9) contrast(.85) brightness(1.06)}
   </style>
   <div class="mapwrap">
     <div id="map" role="application" aria-label="Map of Greater London divided into hexagons coloured by predicted risk"></div>
@@ -214,7 +215,7 @@ code{background:#ece8df;padding:1px 5px;border-radius:4px;font-size:13.5px;overf
     <li>Road safety data (STATS19), Department for Transport</li>
     <li>Road traffic statistics: annual average daily flows and the TRA0307 time-of-day profile, Department for Transport</li>
     <li>Historical weather, Open-Meteo</li>
-    <li>Road network and places, © OpenStreetMap contributors; background map © CARTO</li>
+    <li>Road network, places and background map, © OpenStreetMap contributors</li>
   </ul>
 </div></div>
 
@@ -262,7 +263,7 @@ const WHY = { hist: "many collisions happened here in the past", traffic: "a lot
   road: "it has busy streets with junctions, crossings, bus stops and shops" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const V = "?v=3"; // bump when the data files change, so browsers do not use old copies
+const V = "?v=4"; // bump when the data files change, so browsers do not use old copies
 let META, CELLS, RISK, SHAP = {}, OBS = new Set(), LUT = new Float64Array(256), AVG = 0;
 let map, polys = [], obsLayer, nameLayer, selected = null, playing = null, win = 5;
 
@@ -303,8 +304,10 @@ function buildControls() {
 }
 
 function initMap(boroughs) {
-  map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 }).setView([51.49, -0.11], 10.25);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap contributors © CARTO", maxZoom: 18 }).addTo(map);
+  map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 });
+  map.fitBounds(L.latLngBounds(CELLS.map(c => [c.lat, c.lng])), { padding: [10, 10] });
+  map.on("zoomend", () => { if (nameLayer) { if ($("showNames").checked && map.getZoom() >= 10.5) nameLayer.addTo(map); else nameLayer.remove(); } });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors", maxZoom: 19 }).addTo(map);
   CELLS.forEach((c, i) => {
     const p = L.polygon(c.b, { weight: 0.3, color: "#8a857b", fillOpacity: 0.7 });
     p.on("click", () => select(i, false));
@@ -331,7 +334,7 @@ function update() {
       weight: selected === c ? 3 : top && hot ? 1.8 : 0.3, color: selected === c ? "#1d3557" : top && hot ? "#111" : "#8a857b" });
     if (o && $("showObs").checked) L.circleMarker([CELLS[c].lat, CELLS[c].lng], { radius: 5, color: "#fff", weight: 1.5, fillColor: "#111", fillOpacity: 1, interactive: false }).addTo(obsLayer);
   }
-  if (nameLayer) { if ($("showNames").checked) nameLayer.addTo(map); else nameLayer.remove(); }
+  if (nameLayer) { if ($("showNames").checked && map.getZoom() >= 10.5) nameLayer.addTo(map); else nameLayer.remove(); }
   const d = new Date($("date").value + "T12:00:00Z");
   const dn = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   $("dayname").textContent = dn;
