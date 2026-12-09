@@ -34,6 +34,11 @@ inspection planning: the 5\% of cell-windows with the highest predicted risk con
 confidence intervals of the PR-AUC difference to LightGBM come from a moving-block bootstrap
 over days (\nBoot{} resamples, 7-day blocks). Figure~\ref{fig:pr} shows the precision--recall
 curves and the share of collisions captured as a function of the share of cell-windows flagged.
+All learned models clearly beat B0, and the gradient boosting models are better than logistic
+regression and the random forest. The difference between LightGBM and XGBoost, however, is not
+significant: its bootstrap interval includes zero. Absolute precision is low for every model,
+because collisions in a single cell and three-hour window are rare events with a large random
+component; the models are useful for ranking, not for predicting individual collisions.
 
 \begin{table*}[t]
   \caption{E1: Test-year (2024) performance on all \nRowsYear{} million cell-windows. $\Delta$PR-AUC is
@@ -44,7 +49,7 @@ curves and the share of collisions captured as a function of the share of cell-w
     \toprule
     Model & PR-AUC & ROC-AUC & R@1\% & R@5\% & R@10\% & F1 & Brier & $\Delta$PR-AUC [95\% CI] \\
     \midrule
-    \input{generated/table_e1.tex}
+    \tableinput{generated/table_e1.tex}
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -65,7 +70,7 @@ The model also transfers to 2025, a year never used for any decision: PR-AUC
 \subsection{E2--E6: Design choices and robustness}
 
 Table~\ref{tab:variants} summarises the experiments linked to the gaps in
-Section~\ref{sec:gaps}; each variant changes one element of the main design and is retrained with
+Section~\ref{sec:gap}; each variant changes one element of the main design and is retrained with
 the same hyperparameters. Table~\ref{tab:subsampled} reports the two designs that cannot be
 evaluated on the full test grid and are therefore compared on the subsampled 2024 data.
 
@@ -75,25 +80,26 @@ evaluated on the full test grid and are therefore compared on the subsampled 202
   \caption{E2--E6: Variants evaluated on all 2024 cell-windows (backtests on the stated year).}
   \label{tab:variants}
   \small
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{llrrr}
     \toprule
     Variant & Gap & PR-AUC & ROC & R@5\% \\
     \midrule
-    \input{generated/table_variants.tex}
+    \tableinput{generated/table_variants.tex}
     \bottomrule
-  \end{tabular}
+  \end{tabular}}
 \end{table}
 
 \begin{table}[t]
   \caption{Designs compared on subsampled 2024 data ($\beta=0.02$); values are not comparable
   with Table~\ref{tab:e1}.}
   \label{tab:subsampled}
-  \small
+  \footnotesize
   \begin{tabular}{llrr}
     \toprule
     Design & Gap & PR-AUC & ROC \\
     \midrule
-    \input{generated/table_subsampled.tex}
+    \tableinput{generated/table_subsampled.tex}
     \bottomrule
   \end{tabular}
 \end{table}
@@ -119,14 +125,15 @@ collision probabilities, which the interactive map relies on.
   \label{tab:calibration}
   \small
   \setlength{\tabcolsep}{3pt}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{lrrrrrr}
     \toprule
     & \multicolumn{2}{c}{Raw} & \multicolumn{2}{c}{Prior corr.} & \multicolumn{2}{c}{Isotonic} \\
     Model & Brier & ECE & Brier & ECE & Brier & ECE \\
     \midrule
-    \input{generated/table_calibration.tex}
+    \tableinput{generated/table_calibration.tex}
     \bottomrule
-  \end{tabular}
+  \end{tabular}}
 \end{table}
 
 \begin{figure}[t]
@@ -139,8 +146,15 @@ collision probabilities, which the interactive map relies on.
 
 \subsection{E8: Explanations}
 
-Figure~\ref{fig:shap} ranks the features by mean absolute TreeSHAP value on a random sample of
-2024 cell-windows, and Figure~\ref{fig:riskmap} maps the average predicted risk.
+Figure~\ref{fig:shap} ranks the features by mean absolute TreeSHAP value on a stratified sample of
+20{,}000 cell-windows of 2024 (5{,}000 with a collision). The one-year decayed collision intensity
+of the cell is by far the most important feature, followed by the national time-of-day traffic
+profile, the one-year collision count and the window of the day. Road features describing
+pedestrian activity and conflict points (crossings, junctions, signals, bus stops and shops) are
+the next most important group, while weather features have small contributions, in line with
+E3 and E6. Figure~\ref{fig:riskmap} maps the average predicted risk: it is highest in central
+London and along the main radial roads. The same explanations are available per cell and window
+in the interactive risk map.
 
 \begin{figure}[t]
   \centering

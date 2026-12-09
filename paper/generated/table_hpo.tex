@@ -1,0 +1,5 @@
+LightGBM & 40 & \texttt{num\_leaves}=148, \texttt{learning\_rate}=0.021, \texttt{min\_child\_samples}=54, \texttt{feature\_fraction}=0.53, \texttt{bagging\_fraction}=0.94, $w_+$=1.87; 479 trees \\
+XGBoost & 2 & \texttt{max\_depth}=9, \texttt{eta}=0.061, \texttt{subsample}=0.85, \texttt{colsample\_bytree}=0.51, \texttt{scale\_pos\_weight}=1.89 \\
+Random forest & 2 & 200 trees, depth 18, \texttt{min\_samples\_leaf}=50, \texttt{max\_samples}=0.3 \\
+Logistic regression & 3 & L2, $C$=1.0 \\
+MLP & 4 & hidden (128, 64), Adam lr=0.001, $w_+$=5.0, 8 epochs with early stopping \\

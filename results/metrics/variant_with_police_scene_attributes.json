@@ -1,0 +1,17 @@
+{
+  "note": "evaluated on subsampled 2024 rows (all positives, 5% of negatives)",
+  "with_scene_attributes": {
+    "pr_auc": 1.0,
+    "roc_auc": 1.0,
+    "recall_at_5pct": 0.38760510087013245,
+    "positive_rate": 0.12900127470493317,
+    "n": 161355
+  },
+  "without_scene_attributes": {
+    "pr_auc": 0.39369384098504995,
+    "roc_auc": 0.8215709781915614,
+    "recall_at_5pct": 0.19466730952262878,
+    "positive_rate": 0.12900127470493317,
+    "n": 161355
+  }
+}

@@ -34,6 +34,10 @@
   glabel/.style={font=\footnotesize\bfseries, text=black!75}
 }
 
+\makeatletter
+\newcommand{\tableinput}[1]{\@@input #1 }
+\makeatother
+
 \begin{document}
 \input{generated/numbers}
 

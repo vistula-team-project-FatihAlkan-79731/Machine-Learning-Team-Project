@@ -560,7 +560,7 @@ def random_split_experiment(store, P, feats):
     b2 = T.lgbm_fit(tr2, va2, params, pw, num_boost_round=ABL_ROUNDS)
     m24 = s.year == TEST_YEAR
     out = {
-        "note": "both evaluated on subsampled rows (all positives, 5% of negatives)",
+        "note": "both evaluated on subsampled rows (all positives, 2% of negatives)",
         "random_split_test": quick_metrics(s.y[test], p_rand),
         "chronological_test_2024_subsampled": quick_metrics(s.y[m24], T.lgbm_predict(b2, s.X[m24])),
     }
@@ -641,7 +641,7 @@ def leakage_experiment(store, P, feats, interim):
     b = T.lgbm_fit(tr, va, params, pw, num_boost_round=ABL_ROUNDS)
     base = te0
     out = {
-        "note": "evaluated on subsampled 2024 rows (all positives, 5% of negatives)",
+        "note": "evaluated on subsampled 2024 rows (all positives, 2% of negatives)",
         "with_scene_attributes": quick_metrics(te.y, T.lgbm_predict(b, te.X)),
         "without_scene_attributes": quick_metrics(base.y, T.lgbm_predict(b0, base.X)),
     }

@@ -16,7 +16,10 @@ collision, the proposed LightGBM model reached a PR-AUC of \lgbPRAUC{} and a ROC
 and the performance held on the unseen year 2025. Gradient boosting was clearly better than the
 historical, linear and random-forest baselines, but LightGBM and XGBoost performed equally well
 within the bootstrap uncertainty, so the choice between them is a matter of training speed and
-tooling rather than accuracy. \ConclusionAblation{}
+tooling rather than accuracy. The experiments showed that time-of-day and accident history are the most informative feature
+groups, that the feature groups overlap strongly, that the model can be used without weather
+forecasts, that it generalises to areas it has not seen, and that random splits and
+post-collision police attributes would have produced misleadingly optimistic results.
 
 The results also show the limits of the task. Absolute precision remains low because collisions
 in a single cell and three-hour window are rare and largely random events, so the system is
