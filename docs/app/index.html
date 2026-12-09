@@ -3,270 +3,430 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Urban Accident Risk Prediction System — London risk map</title>
-<meta name="claude:search" content="Interactive map of predicted road collision risk for hexagonal grid cells across a city, one map per date and three-hour window. Pick a date and time, see risk colours, observed collisions and the highest-risk cells, and click a cell for its explanation. A risk heat map and model performance summary.">
+<title>London Road Risk Map</title>
+<meta name="claude:search" content="Interactive map of predicted road collision risk across a city, shown as coloured hexagons with district names for every date and three-hour window. Pick a day and a time of day, read the risk levels, compare with collisions that happened, and click an area for a plain-language explanation and technical details. A risk heat map with a how-to guide and model documentation.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
 <style>
-  :root { --ink:#1f2933; --muted:#616e7c; --line:#e4e7eb; --bg:#f7f8fa; --accent:#c0392b; --blue:#1f5faa; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
-  header { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:#fff; border-bottom:1px solid var(--line); }
-  header h1 { font-size:17px; margin:0; }
-  header .sub { font-size:12px; color:var(--muted); }
-  nav button { border:none; background:none; padding:8px 12px; font-size:13px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; }
-  nav button.active { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
-  main { display:grid; grid-template-columns: 330px 1fr 320px; height: calc(100vh - 56px); }
-  .panel { background:#fff; border-right:1px solid var(--line); overflow:auto; padding:14px 16px; }
-  .panel.right { border-right:none; border-left:1px solid var(--line); }
-  #map { height:100%; }
-  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:16px 0 8px; }
-  h2:first-child { margin-top:0; }
-  label { font-size:13px; display:block; margin:8px 0 4px; }
-  input[type=date], select { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
-  .row { display:flex; gap:8px; align-items:center; }
-  .btn { border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:13px; }
-  .btn:hover { background:var(--bg); }
-  .check { display:flex; gap:8px; align-items:center; font-size:13px; margin:6px 0; }
-  .kpi { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
-  .kpi div { background:var(--bg); border-radius:8px; padding:8px 10px; }
-  .kpi b { display:block; font-size:18px; }
-  .kpi span { font-size:11px; color:var(--muted); }
-  table { width:100%; border-collapse:collapse; font-size:12.5px; }
-  td, th { padding:4px 4px; border-bottom:1px solid var(--line); text-align:left; }
-  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
-  tr.click { cursor:pointer; } tr.click:hover { background:var(--bg); }
-  .bar { height:10px; border-radius:2px; display:inline-block; vertical-align:middle; }
-  .muted { color:var(--muted); font-size:12px; }
-  .legend { background:#fff; padding:8px 10px; border-radius:6px; font-size:11.5px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
-  .legend .scale { width:170px; height:10px; background:linear-gradient(90deg,#ffffcc,#fed976,#fd8d3c,#e31a1c,#800026); border-radius:2px; }
-  .legend .ticks { display:flex; justify-content:space-between; }
-  .shap-row { display:grid; grid-template-columns: 92px 1fr 52px; gap:6px; align-items:center; font-size:12.5px; margin:3px 0; }
-  .shap-track { position:relative; height:12px; background:var(--bg); border-radius:2px; }
-  .shap-track i { position:absolute; top:0; height:12px; border-radius:2px; }
-  .shap-track::after { content:""; position:absolute; left:50%; top:-2px; bottom:-2px; width:1px; background:#9aa5b1; }
-  .tab { display:none; } .tab.active { display:block; }
-  #about { padding:24px 32px; max-width:900px; overflow:auto; height:calc(100vh - 56px); }
-  #about p, #about li { font-size:14px; line-height:1.55; }
-  .pill { display:inline-block; padding:2px 8px; border-radius:10px; background:#fdecea; color:var(--accent); font-size:12px; }
-  @media (max-width: 1100px) { main { grid-template-columns: 1fr; height:auto; } #map { height:60vh; } }
+/* VOICE: a city road-safety bulletin, calm and clear, readable by anyone, with the technical notes kept one click away.
+   IDEA: a transport-authority briefing board: map in the centre, steps on the left, the area explained on the right.
+   PICTURE: the hexagon map of Greater London with borough outlines and names.
+   COLOUR and TYPE: stone ground, black ink, risk ramp from sand to deep red; Schibsted Grotesk throughout.
+   LAYOUT: three columns on desktop, stacked on phones: steps, map, explanation. */
+:root{--bg:#f3f1ec;--panel:#fffdf9;--ink:#1b1d22;--muted:#5d6470;--line:#e3dfd6;--brick:#c8371e;--navy:#1d3557}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Schibsted Grotesk',Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--ink);color:#f6f3ec}
+header h1{margin:0;font-size:22px;line-height:1.1}
+header .sub{font-size:13.5px;color:#c9c4b8;margin-top:3px}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav button{background:none;border:1px solid transparent;border-radius:999px;padding:8px 14px;cursor:pointer;color:#d8d3c7;min-height:40px}
+nav button[aria-selected=true]{background:#f6f3ec;color:var(--ink);font-weight:600}
+nav button:focus-visible{outline:2px solid #f39a4a;outline-offset:2px}
+</style>
 <header>
   <div>
-    <h1>Urban Accident Risk Prediction System</h1>
-    <div class="sub">Predicted probability of at least one injury collision per H3 cell and 3-hour window · Greater London · test year 2024</div>
+    <h1>London Road Risk Map</h1>
+    <div class="sub">Where and when are road collisions with injuries most likely? Greater London, every 3 hours of 2024.</div>
   </div>
-  <nav>
-    <button class="active" data-tab="mapview">Risk map</button>
-    <button data-tab="about">Model &amp; method</button>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="mapview">Map</button>
+    <button role="tab" aria-selected="false" data-tab="guide">How to use</button>
+    <button role="tab" aria-selected="false" data-tab="how">How it works</button>
+    <button role="tab" aria-selected="false" data-tab="tech">Technical details</button>
   </nav>
 </header>
 
-<div id="mapview" class="tab active">
+<style>
+.tab{display:none}.tab.on{display:block}
+main{display:grid;grid-template-columns:330px minmax(0,1fr) 340px;height:calc(100vh - 66px)}
+.side{background:var(--panel);overflow:auto;padding:16px 18px;border-right:1px solid var(--line)}
+.side.r{border-right:0;border-left:1px solid var(--line)}
+.step{display:flex;gap:10px;align-items:center;margin:18px 0 8px;font-weight:700;font-size:15px}
+.step:first-child{margin-top:0}
+.step b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;flex:none}
+.row{display:flex;gap:6px;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 11px;cursor:pointer;min-height:40px}
+.btn:hover{background:#f6f3ec}.btn:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--brick);outline-offset:1px}
+input[type=date]{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px;font-size:16px;background:#fff}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quick button{font-size:13px;border:1px dashed #c9c2b3;background:none;border-radius:999px;padding:5px 10px;cursor:pointer}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 9px;text-align:left;cursor:pointer;min-height:44px}
+.chip small{display:block;color:var(--muted);font-size:12px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:#cfc9bd}
+.legend-list{display:grid;gap:5px;margin:4px 0 10px}
+.lg{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;font-size:13.5px}
+.sw{width:22px;height:16px;border-radius:3px;border:1px solid rgba(0,0,0,.12)}
+.lg span:last-child{color:var(--muted);font-size:12.5px}
+.tog{display:flex;gap:8px;align-items:center;font-size:14px;margin:5px 0;cursor:pointer}
+.tog input{width:18px;height:18px}
+.sum{background:#f6f3ec;border-radius:10px;padding:12px 14px;margin-top:6px}
+.sum p{margin:4px 0;font-size:14px}
+.sum .big{font-size:26px;font-weight:700;line-height:1.1}
+.list{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}
+.list td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.list tr{cursor:pointer}.list tr:hover{background:#f6f3ec}
+.list td:last-child{text-align:right;white-space:nowrap}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.muted{color:var(--muted);font-size:12.5px}
+</style>
+<div id="mapview" class="tab on">
 <main>
-  <section class="panel">
-    <h2>Time</h2>
-    <label for="date">Date (2024)</label>
+  <section class="side" aria-label="Controls">
+    <div class="step"><b>1</b>Choose a day</div>
     <div class="row">
-      <button class="btn" id="prevDay" title="Previous day">&#8592;</button>
-      <input type="date" id="date" min="2024-01-01" max="2024-12-31" value="2024-11-29">
-      <button class="btn" id="nextDay" title="Next day">&#8594;</button>
+      <button class="btn" id="prevDay" aria-label="Previous day">&#8592;</button>
+      <input type="date" id="date" min="2024-01-01" max="2024-12-31" value="2024-11-29" aria-label="Date">
+      <button class="btn" id="nextDay" aria-label="Next day">&#8594;</button>
     </div>
-    <label for="win">Time window</label>
-    <select id="win"></select>
-
-    <h2>Display</h2>
-    <div class="check"><input type="checkbox" id="showObs" checked><label for="showObs" style="margin:0">Show observed collisions</label></div>
-    <div class="check"><input type="checkbox" id="showTop"><label for="showTop" style="margin:0">Highlight alert cells (top 5% of 2024)</label></div>
-    <div class="check"><input type="checkbox" id="relScale"><label for="relScale" style="margin:0">Colour relative to this window</label></div>
-
-    <h2>This window</h2>
-    <div class="kpi">
-      <div><b id="kExpected">–</b><span>expected collision windows (sum of risks)</span></div>
-      <div><b id="kObserved">–</b><span>cells with an observed collision</span></div>
-      <div><b id="kAlert">–</b><span>alert cells (top 5%)</span></div>
-      <div><b id="kCaptured">–</b><span>observed collisions inside alert cells</span></div>
+    <div id="dayname" class="muted" style="margin-top:4px"></div>
+    <div class="quick">
+      <button data-d="2024-11-29" data-w="5">Friday rush hour</button>
+      <button data-d="2024-07-13" data-w="7">Saturday night</button>
+      <button data-d="2024-12-25" data-w="4">Christmas Day</button>
+      <button data-d="2024-01-15" data-w="2">Winter Monday morning</button>
     </div>
 
-    <h2>Highest predicted risk</h2>
-    <table id="topTable"><thead><tr><th>#</th><th>Cell</th><th class="num">Risk</th><th class="num">Obs.</th></tr></thead><tbody></tbody></table>
-    <p class="muted">Click a row or a cell on the map for details.</p>
+    <div class="step"><b>2</b>Choose a time of day</div>
+    <div class="chips" id="chips"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="play" style="flex:1">&#9654; Play the whole day</button>
+    </div>
+
+    <div class="step"><b>3</b>Read the map</div>
+    <div class="legend-list" id="legend"></div>
+    <label class="tog"><input type="checkbox" id="showObs" checked> Show collisions that really happened (●)</label>
+    <label class="tog"><input type="checkbox" id="showTop"> Outline the warning hotspots (top 5%)</label>
+    <label class="tog"><input type="checkbox" id="showNames" checked> Show borough names</label>
+
+    <div class="step"><b>4</b>In this 3-hour window</div>
+    <div class="sum" id="summary">Loading the map data…</div>
+
+    <div class="step" style="margin-top:20px">Highest-risk areas now</div>
+    <table class="list" id="topList"></table>
+    <p class="muted">Tap a row or any hexagon on the map to see why.</p>
   </section>
 
-  <div id="map"></div>
+  <style>
+  .mapwrap{position:relative;min-height:420px}
+  #map{position:absolute;inset:0;background:#e6e2d8}
+  .hint{position:absolute;z-index:500;top:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;max-width:calc(100% - 24px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .hint ol{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px}
+  .hint li b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f39a4a;color:var(--ink);font-size:12px;margin-right:5px}
+  .hint button{background:none;border:1px solid #6b6f78;color:#fff;border-radius:6px;padding:4px 9px;cursor:pointer}
+  .clock{position:absolute;z-index:500;bottom:14px;left:14px;background:rgba(255,253,249,.95);border-radius:10px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:13px}
+  .clock b{font-size:18px;display:block}
+  .bname{font-size:11px;font-weight:600;color:#3a3f48;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;text-align:center;pointer-events:none}
+  .leaflet-tooltip{font-family:'Schibsted Grotesk',Arial,sans-serif}
+  </style>
+  <div class="mapwrap">
+    <div id="map" role="application" aria-label="Map of Greater London divided into hexagons coloured by predicted risk"></div>
+    <div class="hint" id="hint">
+      <ol><li><b>1</b>Pick a day</li><li><b>2</b>Pick a time</li><li><b>3</b>Click a hexagon</li></ol>
+      <button id="hintClose" aria-label="Hide these instructions">Got it</button>
+    </div>
+    <div class="clock" id="clock" aria-live="polite"></div>
+  </div>
 
-  <section class="panel right" id="detail">
-    <h2>Selected cell</h2>
-    <div id="cellInfo" class="muted">Click a hexagon on the map.</div>
+  <style>
+  .side.r h2{font-size:20px;margin:0 0 2px;line-height:1.2}
+  .lvl{font-size:30px;font-weight:700;line-height:1.1;margin:10px 0 2px}
+  .plain{font-size:15px;margin:6px 0}
+  .h3{font-weight:700;margin:18px 0 6px;font-size:14.5px}
+  .dayp{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;align-items:end;height:90px;margin-top:6px}
+  .dayp div{border-radius:3px 3px 0 0}
+  .dayp div.cur{outline:2px solid var(--ink);outline-offset:1px}
+  .daylbl{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;font-size:10.5px;color:var(--muted);text-align:center;margin-top:3px}
+  .why{display:grid;gap:5px}
+  .wrow{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;font-size:13px}
+  .wtrack{height:12px;background:#f0ece3;border-radius:3px;position:relative}
+  .wtrack i{position:absolute;top:0;bottom:0;border-radius:3px}
+  .wtrack::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#9a978f}
+  .facts{width:100%;border-collapse:collapse;font-size:13.5px}
+  .facts td{padding:5px 2px;border-bottom:1px solid var(--line)}
+  .facts td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+  summary{cursor:pointer;font-weight:600;font-size:14px}
+  .empty{color:var(--muted);font-size:14.5px;margin-top:8px}
+  </style>
+  <section class="side r" aria-label="Selected area" aria-live="polite">
+    <div id="detail"><div class="empty"><b style="color:var(--ink)">Click any hexagon on the map</b><br>to see how risky that area is at the chosen time, how its risk changes during the day, and why.</div></div>
   </section>
 </main>
 </div>
 
-<div id="about" class="tab"></div>
+<style>
+.doc{max-width:900px;margin:0 auto;padding:32px 22px 60px}
+.doc h2{font-size:34px;line-height:1.1;margin:0 0 10px}
+.doc h3{font-size:20px;margin:28px 0 8px}
+.doc p,.doc li{font-size:16.5px;line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card b.n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brick);color:#fff;margin-bottom:8px}
+.card h4{margin:0 0 4px;font-size:16px}.card p{font-size:14.5px;margin:0;color:var(--muted)}
+.scroll{overflow-x:auto}
+.tbl{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel)}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.win td{background:#fbe3dc;font-weight:600}
+.note{background:#fff6dd;border-left:4px solid #f39a4a;padding:10px 14px;border-radius:6px;font-size:15px}
+code{background:#ece8df;padding:1px 5px;border-radius:4px;font-size:13.5px;overflow-wrap:anywhere}
+@media (max-width:1100px){main{grid-template-columns:1fr;height:auto}.mapwrap{height:65vh}.side,.side.r{border:0}}
+</style>
+<div id="guide" class="tab"><div class="doc">
+  <h2>How to use the map</h2>
+  <p>The map shows Greater London cut into about 2,400 small hexagons, each roughly the size of 100 football pitches (0.74 km²). Grey lines and names mark the 33 London boroughs. Every hexagon gets a colour that tells you how likely it is that at least one road collision with an injury happens there in the chosen three hours.</p>
+  <div class="cards">
+    <div class="card"><b class="n">1</b><h4>Choose a day</h4><p>Any day of 2024. Use the arrows to move day by day, or try a quick pick such as “Friday rush hour”.</p></div>
+    <div class="card"><b class="n">2</b><h4>Choose a time</h4><p>The day is split into eight 3-hour windows. Press “Play the whole day” to watch the risk move through London.</p></div>
+    <div class="card"><b class="n">3</b><h4>Read the colours</h4><p>Sand means below the London average, orange and red mean well above it. Black dots are collisions that really happened.</p></div>
+    <div class="card"><b class="n">4</b><h4>Click an area</h4><p>See its borough, how many times riskier it is than average, its risk through the day and the main reasons.</p></div>
+  </div>
+  <h3>What the risk levels mean</h3>
+  <div id="guideLevels"></div>
+  <h3>Warning hotspots</h3>
+  <p>The 5% of area-and-time combinations with the highest predicted risk in 2024 are “warning hotspots”. If the police or the city focused prevention there, they would cover about three in ten of all collisions of the year while watching only one in twenty places and times.</p>
+  <p class="note">This is a prediction of chances, not a forecast of a specific crash. Even in the riskiest hexagon most 3-hour windows pass without a collision. The map is meant for planning prevention, not for judging single streets.</p>
+</div></div>
 
+<div id="how" class="tab"><div class="doc">
+  <h2>How it works</h2>
+  <p>A machine learning model learned from several years of open data how the chance of a collision depends on place and time. It then predicted every hexagon and every 3-hour window of 2024, a year it had never seen.</p>
+  <div class="cards">
+    <div class="card"><b class="n">1</b><h4>Collect</h4><p>Police collision records, traffic counts, weather, calendar and the OpenStreetMap road network.</p></div>
+    <div class="card"><b class="n">2</b><h4>Describe</h4><p>For each hexagon and time: past collisions, traffic, weather, darkness, holidays, junctions, crossings, shops and more (55 facts).</p></div>
+    <div class="card"><b class="n">3</b><h4>Learn</h4><p>A gradient boosting model (LightGBM) learns patterns from 2018–2022 and is tuned on 2023.</p></div>
+    <div class="card"><b class="n">4</b><h4>Predict and explain</h4><p>It predicts 2024, turns scores into honest probabilities and explains each one with SHAP.</p></div>
+  </div>
+  <h3>How good is it?</h3>
+  <p id="howGood"></p>
+  <h3>Data sources</h3>
+  <ul>
+    <li>Road safety data (STATS19), Department for Transport</li>
+    <li>Road traffic statistics: annual average daily flows and the TRA0307 time-of-day profile, Department for Transport</li>
+    <li>Historical weather, Open-Meteo</li>
+    <li>Road network and places, © OpenStreetMap contributors; background map © CARTO</li>
+  </ul>
+</div></div>
+
+<div id="tech" class="tab"><div class="doc">
+  <h2>Technical details</h2>
+  <h3>Problem definition</h3>
+  <p>Binary target per H3 cell (resolution 8, 2,411 cells) and 3-hour window: at least one police-reported injury collision (STATS19). All features use only information available before the window starts, except the weather of the window itself (an experiment shows that lagged weather gives the same performance).</p>
+  <h3>Model</h3>
+  <p>LightGBM gradient boosted trees trained on 2018–2022 with all positive cell-windows and 5% of the negatives, hyperparameters and class weight tuned with Optuna (TPE) on validation PR-AUC (2023). Scores are corrected for the subsampling prior (β<sub>eff</sub> = β / w<sub>+</sub>) and calibrated with isotonic regression on 2023. Explanations: TreeSHAP in log-odds, summed per feature group.</p>
+  <h3 id="techPerfTitle">Test-year performance</h3>
+  <div class="scroll"><table class="tbl" id="techTable"></table></div>
+  <p class="muted">Recall@5%: share of all collision windows of 2024 inside the 5% of cell-windows with the highest predicted risk. Brier differences are tiny because the event is rare.</p>
+  <h3>Feature groups</h3>
+  <div class="scroll"><table class="tbl">
+    <tr><th>Group</th><th>Features (examples)</th></tr>
+    <tr><td>Accident history</td><td>Decayed collision intensity (30 d, 365 d), counts over 7/30/365 days, same-slot 52-week rate, spatial lags over H3 rings</td></tr>
+    <tr><td>Traffic</td><td>Exposure = previous-year AADF × link length × TRA0307 profile; HGV and motorcycle shares; count-point coverage</td></tr>
+    <tr><td>Weather</td><td>Precipitation, snowfall, temperature, maximum wind, cloud cover; precipitation in the previous window and previous 24 h</td></tr>
+    <tr><td>Time and calendar</td><td>Cyclic window of day and month, weekday, weekend, bank holidays, COVID-19 restrictions, share of the window in darkness</td></tr>
+    <tr><td>Road and POI</td><td>Road km by class, junctions, signals, crossings, bus stops, roundabouts, schools, pubs, shops, 20 mph share</td></tr>
+  </table></div>
+  <h3>Map encoding</h3>
+  <p>Risk levels compare a cell-window’s calibrated probability <i>p</i> with the 2024 average <i>p̄</i>: very low &lt; 0.5 <i>p̄</i>, low &lt; <i>p̄</i>, moderate &lt; 2 <i>p̄</i>, high &lt; 5 <i>p̄</i>, very high ≥ 5 <i>p̄</i>. Hotspots are cell-windows at or above the 95th percentile of 2024. Probabilities are stored as one byte per cell-window on a log scale (greyscale PNG, 2,928 × 2,411). SHAP group values are stored for the top 0.1% of cell-windows. Borough of a cell: most frequent local authority of its recorded collisions (nearest cell otherwise).</p>
+  <h3>Files and code</h3>
+  <p>Data files in <code>docs/app/data/</code> are produced by <code>scripts/export_app_data.py</code> and <code>scripts/add_app_areas.py</code>. Repository: <a id="repoLink" href="#"></a>.</p>
+  <p>Machine Learning Team Project, Group 11, Vistula University: Fatih Alkan, Denzel Blessing Sibanda, Solomon Mbedzi, Helin Agze Gulec, Furkan Çokpınar.</p>
+</div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const GROUP_LABEL = {hist:"Accident history", traffic:"Traffic", weather:"Weather", time:"Time & calendar", road:"Road & POI"};
-const GROUP_COLOR = {hist:"#1f5faa", traffic:"#7b4fa0", weather:"#0f8b8d", time:"#d98c1f", road:"#6b8e23"};
-const WINDOWS = ["00:00–03:00","03:00–06:00","06:00–09:00","09:00–12:00","12:00–15:00","15:00–18:00","18:00–21:00","21:00–24:00"];
-let META, CELLS, RISK, OBS = new Set(), SHAP = {}, map, layers = [], obsLayer, selected = null;
-
+{
+const LEVELS = [
+  { name: "Very low", max: 0.5, hex: "#efe9dc", op: 0.35, text: "less than half the London average" },
+  { name: "Low", max: 1, hex: "#f8d58b", op: 0.6, text: "below the London average" },
+  { name: "Moderate", max: 2, hex: "#f39a4a", op: 0.7, text: "up to 2 times the average" },
+  { name: "High", max: 5, hex: "#dc4a2c", op: 0.78, text: "2 to 5 times the average" },
+  { name: "Very high", max: Infinity, hex: "#8f1028", op: 0.85, text: "more than 5 times the average" },
+];
+const WINDOWS = [["Night", "00–03"], ["Early morning", "03–06"], ["Morning rush", "06–09"], ["Late morning", "09–12"],
+  ["Afternoon", "12–15"], ["Evening rush", "15–18"], ["Evening", "18–21"], ["Late evening", "21–24"]];
+const GROUP = { hist: "Past collisions", traffic: "Traffic", weather: "Weather", time: "Time and calendar", road: "Roads and places" };
+const GCOL = { hist: "#1d3557", traffic: "#7b4fa0", weather: "#0f8b8d", time: "#d98c1f", road: "#6b8e23" };
+const WHY = { hist: "many collisions happened here in the past", traffic: "a lot of traffic passes through",
+  weather: "of the weather at that time", time: "of the time of day and day of the week",
+  road: "it has busy streets with junctions, crossings, bus stops and shops" };
 const $ = id => document.getElementById(id);
-function riskOf(q) { return q === 0 ? 0 : Math.pow(10, META.q_lo + (q / 255) * (META.q_hi - META.q_lo)); }
-function pct(p, d=2) { return (100 * p).toFixed(d) + "%"; }
-function colorFor(x) { // x in [0,1]
-  const stops = [[255,255,204],[254,217,118],[253,141,60],[227,26,28],[128,0,38]];
-  const t = Math.max(0, Math.min(1, x)) * (stops.length - 1), i = Math.min(Math.floor(t), stops.length - 2), f = t - i;
-  const c = stops[i].map((v, k) => Math.round(v + f * (stops[i+1][k] - v)));
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
-}
-function windowIndex() {
-  const d = new Date($("date").value + "T00:00:00Z");
-  const day = Math.round((d - Date.UTC(2024,0,1)) / 86400000);
-  return day * 8 + Number($("win").value);
-}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let META, CELLS, RISK, SHAP = {}, OBS = new Set(), LUT = new Float64Array(256), AVG = 0;
+let map, polys = [], obsLayer, nameLayer, selected = null, playing = null, win = 5;
+
+const pct = (p, d = 2) => (100 * p).toFixed(d) + "%";
+const levelOf = p => LEVELS.findIndex(l => p / AVG < l.max);
+function dayIndex() { const d = new Date($("date").value + "T00:00:00Z"); return Math.round((d - Date.UTC(2024, 0, 1)) / 864e5); }
+function rowBase(w = win) { return (dayIndex() * 8 + w) * CELLS.length; }
+function badge(i) { const l = LEVELS[i]; return `<span class="badge" style="background:${l.hex};color:${i >= 3 ? "#fff" : "#1b1d22"}">${l.name}</span>`; }
 
 async function loadRisk(url) {
   const img = new Image(); img.src = url; await img.decode();
   const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
-  const ctx = cv.getContext("2d", { willReadFrequently: true, colorSpace: "srgb" }); ctx.drawImage(img, 0, 0);
-  const rgba = ctx.getImageData(0, 0, img.width, img.height).data, out = new Uint8Array(img.width * img.height);
-  for (let i = 0; i < out.length; i++) out[i] = rgba[4 * i];
+  const ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, img.width, img.height).data, out = new Uint8Array(img.width * img.height);
+  for (let i = 0; i < out.length; i++) out[i] = d[4 * i];
   return out;
 }
 
 async function load() {
-  const [meta, cells, buf, obs, shap] = await Promise.all([
-    fetch("data/meta.json").then(r => r.json()),
-    fetch("data/cells.json").then(r => r.json()),
-    loadRisk("data/risk_2024.png"),
-    fetch("data/collisions_2024.json").then(r => r.json()),
+  const [meta, cells, risk, obs, shap, boroughs] = await Promise.all([
+    fetch("data/meta.json").then(r => r.json()), fetch("data/cells.json").then(r => r.json()),
+    loadRisk("data/risk_2024.png"), fetch("data/collisions_2024.json").then(r => r.json()),
     fetch("data/shap_top.json").then(r => r.json()).catch(() => ({})),
-  ]);
-  META = meta; CELLS = cells; RISK = buf; SHAP = shap;
-  obs.forEach(k => OBS.add(k));
-  WINDOWS.forEach((w, i) => { const o = document.createElement("option"); o.value = i; o.textContent = w; $("win").appendChild(o); });
-  $("win").value = 5;
-  initMap(); renderAbout(); update();
+    fetch("data/boroughs.json").then(r => r.json()).catch(() => null)]);
+  META = meta; CELLS = cells; RISK = risk; SHAP = shap; obs.forEach(k => OBS.add(k));
+  for (let q = 1; q < 256; q++) LUT[q] = Math.pow(10, META.q_lo + (q / 255) * (META.q_hi - META.q_lo));
+  const hist = new Float64Array(256); for (let i = 0; i < RISK.length; i++) hist[RISK[i]]++;
+  let s = 0; for (let q = 0; q < 256; q++) s += hist[q] * LUT[q]; AVG = s / RISK.length;
+  buildControls(); initMap(boroughs); renderDocs(); update();
 }
 
-function initMap() {
-  map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 }).setView([51.505, -0.11], 10.25);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 18 }).addTo(map);
+function buildControls() {
+  $("chips").innerHTML = WINDOWS.map((w, i) => `<button class="chip" data-w="${i}" aria-pressed="${i === win}">${w[0]}<small>${w[1]}</small></button>`).join("");
+  $("chips").onclick = e => { const b = e.target.closest(".chip"); if (b) { stopPlay(); win = +b.dataset.w; update(); } };
+  $("legend").innerHTML = LEVELS.map(l => `<div class="lg"><span class="sw" style="background:${l.hex}"></span><span>${l.name}</span><span>${l.text}</span></div>`).join("")
+    + `<div class="lg"><span style="text-align:center">●</span><span>Real collision</span><span>recorded by police</span></div>`;
+  document.querySelectorAll(".quick button").forEach(b => b.onclick = () => { stopPlay(); $("date").value = b.dataset.d; win = +b.dataset.w; update(); });
+}
+
+function initMap(boroughs) {
+  map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 }).setView([51.49, -0.11], 10.25);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap contributors © CARTO", maxZoom: 18 }).addTo(map);
   CELLS.forEach((c, i) => {
-    const poly = L.polygon(c.b, { weight: 0.3, color: "#888", fillOpacity: 0.72 });
-    poly.on("click", () => selectCell(i));
-    poly.addTo(map); layers.push(poly);
+    const p = L.polygon(c.b, { weight: 0.3, color: "#8a857b", fillOpacity: 0.7 });
+    p.on("click", () => select(i, false));
+    p.bindTooltip(() => { const v = LUT[RISK[rowBase() + i]]; return `<b>${esc(c.area)}</b><br>${LEVELS[levelOf(v)].name} risk`; }, { sticky: true });
+    p.addTo(map); polys.push(p);
   });
+  if (boroughs) {
+    L.geoJSON(boroughs, { style: { color: "#2b2f36", weight: 1.2, opacity: 0.55, fill: false }, interactive: false }).addTo(map);
+    nameLayer = L.layerGroup(boroughs.features.map(f => L.marker([f.properties.lat, f.properties.lng], {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "bname", html: esc(f.properties.name), iconSize: [140, 14], iconAnchor: [70, 7] }) })));
+  }
   obsLayer = L.layerGroup().addTo(map);
-  const legend = L.control({ position: "bottomleft" });
-  legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.id = "legend"; return d; };
-  legend.addTo(map);
 }
 
 function update() {
-  const w = windowIndex(), C = CELLS.length, base = w * C;
-  const vals = new Float64Array(C);
-  for (let c = 0; c < C; c++) vals[c] = riskOf(RISK[base + c]);
-  const rel = $("relScale").checked;
-  const vmax = rel ? Math.max(...vals) : META.color_max;
-  const thr = META.alert_threshold;
-  let expected = 0, nObs = 0, nAlert = 0, nCapt = 0;
+  const base = rowBase(), C = CELLS.length, vals = new Float64Array(C), top = $("showTop").checked;
+  let expected = 0, nObs = 0, nHot = 0, nCaught = 0;
   obsLayer.clearLayers();
   for (let c = 0; c < C; c++) {
-    const p = vals[c]; expected += p;
-    const isObs = OBS.has(base + c), isAlert = p >= thr;
-    if (isObs) nObs++; if (isAlert) nAlert++; if (isObs && isAlert) nCapt++;
-    const x = Math.log10(1 + 99 * Math.min(p / vmax, 1)) / 2;
-    const showTop = $("showTop").checked;
-    layers[c].setStyle({
-      fillColor: colorFor(x),
-      weight: showTop && isAlert ? 1.6 : (selected === c ? 2 : 0.3),
-      color: showTop && isAlert ? "#111" : (selected === c ? "#1f5faa" : "#999"),
-    });
-    if (isObs && $("showObs").checked) {
-      L.circleMarker([CELLS[c].lat, CELLS[c].lng], { radius: 4.5, color: "#111", weight: 1.5, fillColor: "#fff", fillOpacity: 0.9 })
-        .bindTooltip("Observed collision").addTo(obsLayer);
-    }
+    const v = LUT[RISK[base + c]], lv = LEVELS[levelOf(v)], hot = v >= META.alert_threshold, o = OBS.has(base + c);
+    vals[c] = v; expected += v; if (o) nObs++; if (hot) nHot++; if (o && hot) nCaught++;
+    polys[c].setStyle({ fillColor: lv.hex, fillOpacity: lv.op,
+      weight: selected === c ? 3 : top && hot ? 1.8 : 0.3, color: selected === c ? "#1d3557" : top && hot ? "#111" : "#8a857b" });
+    if (o && $("showObs").checked) L.circleMarker([CELLS[c].lat, CELLS[c].lng], { radius: 5, color: "#fff", weight: 1.5, fillColor: "#111", fillOpacity: 1, interactive: false }).addTo(obsLayer);
   }
-  $("kExpected").textContent = expected.toFixed(1);
-  $("kObserved").textContent = nObs;
-  $("kAlert").textContent = nAlert;
-  $("kCaptured").textContent = nObs ? `${nCapt} / ${nObs}` : "–";
-  $("legend").innerHTML = `<b>Predicted risk</b><div class="scale"></div><div class="ticks"><span>0</span><span>${pct(vmax * 0.1, 1)}</span><span>≥ ${pct(vmax, 1)}</span></div>
-    <div class="muted" style="margin-top:4px">○ observed collision${$("showTop").checked ? " · bold outline = alert cell" : ""}</div>`;
-  const order = Array.from(vals.keys()).sort((a, b) => vals[b] - vals[a]).slice(0, 12);
-  $("topTable").querySelector("tbody").innerHTML = order.map((c, k) =>
-    `<tr class="click" data-c="${c}"><td>${k+1}</td><td>${CELLS[c].area || CELLS[c].id.slice(0, 9)}</td><td class="num">${pct(vals[c])}</td><td class="num">${OBS.has(base + c) ? "●" : ""}</td></tr>`).join("");
-  document.querySelectorAll("#topTable tr.click").forEach(tr => tr.onclick = () => selectCell(Number(tr.dataset.c), true));
-  if (selected !== null) selectCell(selected, false);
+  if (nameLayer) { if ($("showNames").checked) nameLayer.addTo(map); else nameLayer.remove(); }
+  const d = new Date($("date").value + "T12:00:00Z");
+  const dn = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  $("dayname").textContent = dn;
+  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", +b.dataset.w === win));
+  $("clock").innerHTML = `<b>${WINDOWS[win][1]}</b>${WINDOWS[win][0]} · ${esc(dn)}`;
+  $("summary").innerHTML = `<p><span class="big">${expected.toFixed(0)}</span> collisions expected across London by the model</p>
+    <p><span class="big">${nObs}</span> places where a collision really happened</p>
+    <p>${nHot ? `<b>${nHot}</b> hexagons are warning hotspots now${nObs ? `; they caught <b>${nCaught} of ${nObs}</b> real collisions.` : "."}` : "No warning hotspots in this window (a quiet time)."}</p>`;
+  const order = Array.from(vals.keys()).sort((a, b) => vals[b] - vals[a]).slice(0, 8);
+  $("topList").innerHTML = order.map(c => `<tr data-c="${c}"><td>${esc(CELLS[c].area)}</td><td>${badge(levelOf(vals[c]))}</td></tr>`).join("");
+  $("topList").querySelectorAll("tr").forEach(tr => tr.onclick = () => select(+tr.dataset.c, true));
+  if (selected !== null) select(selected, false);
 }
 
-function selectCell(c, pan = false) {
-  if (selected !== null && selected !== c) layers[selected].setStyle({ weight: 0.3, color: "#999" });
-  selected = c;
-  const w = windowIndex(), C = CELLS.length, key = w * C + c, p = riskOf(RISK[key]), cell = CELLS[c];
-  layers[c].setStyle({ weight: 2.2, color: "#1f5faa" });
+function select(c, pan) {
+  if (selected !== null && selected !== c) polys[selected].setStyle({ weight: 0.3, color: "#8a857b" });
+  selected = c; polys[c].setStyle({ weight: 3, color: "#1d3557" }); polys[c].bringToFront();
+  const cell = CELLS[c], key = rowBase() + c, p = LUT[RISK[key]], li = levelOf(p), ratio = p / AVG;
   if (pan) map.panTo([cell.lat, cell.lng]);
-  let rank = 1; for (let j = 0; j < C; j++) if (riskOf(RISK[w * C + j]) > p) rank++;
-  const s = SHAP[key];
-  let shapHtml = `<p class="muted">Feature explanations are stored for the highest-risk cell-windows of 2024 (top 0.1%). This cell-window is not among them.</p>`;
+  let rank = 1; const b0 = rowBase(); for (let j = 0; j < CELLS.length; j++) if (LUT[RISK[b0 + j]] > p) rank++;
+  const day = WINDOWS.map((_, w) => LUT[RISK[rowBase(w) + c]]), dmax = Math.max(...day, AVG * 2);
+  const oneIn = p > 0 ? Math.round(1 / p) : null, s = SHAP[key];
+  let why = `<p class="plain">${li >= 2 ? "This area is busy and has had many collisions before, so the model rates it above average." : "This area usually has little traffic and few past collisions at this time."}</p>
+    <p class="muted">A detailed breakdown is stored for the riskiest 0.1% of area-times; try a busy time in central London to see one.</p>`;
+  let tech = "";
   if (s) {
-    const m = Math.max(...s.map(Math.abs), 0.01);
-    shapHtml = META.groups.map((g, i) => {
-      const v = s[i], wdt = 50 * Math.abs(v) / m, left = v >= 0 ? 50 : 50 - wdt;
-      return `<div class="shap-row"><span>${GROUP_LABEL[g]}</span><span class="shap-track"><i style="left:${left}%;width:${wdt}%;background:${GROUP_COLOR[g]}"></i></span><span class="num" style="text-align:right">${v >= 0 ? "+" : ""}${v.toFixed(2)}</span></div>`;
-    }).join("") + `<p class="muted">TreeSHAP contributions in log-odds, summed per feature group. Positive values raise the risk relative to the average cell-window.</p>`;
+    const g = META.groups, idx = g.map((_, i) => i).sort((a, b) => s[b] - s[a]), m = Math.max(...s.map(Math.abs), 0.01);
+    const ups = idx.filter(i => s[i] > 0.05).slice(0, 2).map(i => WHY[g[i]]);
+    why = `<p class="plain">${ups.length ? "Higher than average mainly because " + ups.join(", and because ") + "." : "No single reason dominates."}</p>
+      <div class="why">${g.map((k, i) => { const w = 50 * Math.abs(s[i]) / m; return `<div class="wrow"><span>${GROUP[k]}</span><span class="wtrack"><i style="left:${s[i] >= 0 ? 50 : 50 - w}%;width:${w}%;background:${GCOL[k]}"></i></span></div>`; }).join("")}</div>
+      <p class="muted">Bars to the right raise the risk, bars to the left lower it.</p>`;
+    tech = `<tr><td>SHAP (log-odds) by group</td><td>${g.map((k, i) => `${k} ${s[i] >= 0 ? "+" : ""}${s[i].toFixed(2)}`).join("<br>")}</td></tr>`;
   }
-  const r = cell.road, rows = [
-    ["Road length (km)", r.road_km_total], ["Junctions (3+ arms)", r.junctions], ["Traffic signals", r.traffic_signals],
-    ["Crossings", r.crossings], ["Bus stops", r.bus_stops], ["Pubs and bars", r.pubs_bars], ["Shops", r.shops],
-    ["Share of 20 mph roads", r.share_20mph == null ? "–" : pct(r.share_20mph, 0)],
-    ["Daily vehicle-km (AADF 2023)", cell.vkm ? Math.round(cell.vkm).toLocaleString() : "no count point"],
-    ["Collisions 2018–2022 (training)", cell.train_coll], ["Collision windows in 2024", cell.obs2024],
-  ];
-  $("cellInfo").innerHTML = `
-    <div class="kpi" style="margin-bottom:10px">
-      <div><b>${pct(p)}</b><span>predicted risk, ${$("date").value} ${WINDOWS[$("win").value]}</span></div>
-      <div><b>${rank}</b><span>rank among ${C} cells</span></div>
-    </div>
-    <div>${OBS.has(key) ? '<span class="pill">collision observed in this window</span>' : '<span class="muted">no collision recorded in this window</span>'}</div>
-    <h2>Why this risk?</h2>${shapHtml}
-    <h2>Cell characteristics</h2>
-    <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td class="num">${typeof v === "number" ? (Number.isInteger(v) ? v : v.toFixed(1)) : v}</td></tr>`).join("")}</table>
-    <p class="muted">H3 cell ${cell.id} · ${cell.lat.toFixed(4)}, ${cell.lng.toFixed(4)}</p>`;
+  const r = cell.road, fmt = v => v == null ? "–" : Number.isInteger(v) ? v.toLocaleString("en-GB") : v.toFixed(1);
+  $("detail").innerHTML = `
+    <h2>${esc(cell.area)}</h2><div class="muted">${WINDOWS[win][0]} (${WINDOWS[win][1]}), ${esc($("dayname").textContent)}</div>
+    <div class="lvl" style="color:${li >= 3 ? LEVELS[li].hex : "#1b1d22"}">${LEVELS[li].name} risk</div>
+    <p class="plain"><b>${ratio >= 1 ? ratio.toFixed(1) + " times" : (100 * ratio).toFixed(0) + "% of"} the London average</b> for a 3-hour window.
+      Chance of at least one injury collision in this hexagon: <b>${pct(p, 1)}</b>${oneIn ? ` (about 1 in ${oneIn.toLocaleString("en-GB")})` : ""}.</p>
+    <p class="plain">${OBS.has(key) ? "<b>● A collision really happened here in this window.</b>" : "No collision was recorded here in this window."}</p>
+    <div class="h3">Risk through the day</div>
+    <div class="dayp">${day.map((v, w) => `<div class="${w === win ? "cur" : ""}" title="${WINDOWS[w][1]}: ${pct(v, 1)}" style="height:${Math.max(3, 100 * v / dmax)}%;background:${LEVELS[levelOf(v)].hex}"></div>`).join("")}</div>
+    <div class="daylbl">${WINDOWS.map(w => `<span>${w[1].slice(0, 2)}h</span>`).join("")}</div>
+    <div class="h3">Why?</div>${why}
+    <div class="h3">About this area</div>
+    <table class="facts">
+      <tr><td>Road length</td><td>${fmt(r.road_km_total)} km</td></tr>
+      <tr><td>Junctions</td><td>${fmt(r.junctions)}</td></tr>
+      <tr><td>Pedestrian crossings</td><td>${fmt(r.crossings)}</td></tr>
+      <tr><td>Bus stops</td><td>${fmt(r.bus_stops)}</td></tr>
+      <tr><td>Shops / pubs and bars</td><td>${fmt(r.shops)} / ${fmt(r.pubs_bars)}</td></tr>
+      <tr><td>Roads with a 20 mph limit</td><td>${r.share_20mph == null ? "–" : pct(r.share_20mph, 0)}</td></tr>
+      <tr><td>Collisions 2018–2022</td><td>${fmt(cell.train_coll)}</td></tr>
+      <tr><td>3-hour windows with a collision in 2024</td><td>${fmt(cell.obs2024)}</td></tr>
+    </table>
+    <details><summary>Technical details</summary>
+      <table class="facts">
+        <tr><td>Calibrated probability</td><td>${p.toExponential(3)}</td></tr>
+        <tr><td>Rank in this window</td><td>${rank} of ${CELLS.length}</td></tr>
+        <tr><td>Warning hotspot (≥ 95th percentile)</td><td>${p >= META.alert_threshold ? "yes" : "no"}</td></tr>
+        <tr><td>Daily vehicle-km (AADF 2023)</td><td>${cell.vkm ? Math.round(cell.vkm).toLocaleString("en-GB") : "no count point"}</td></tr>
+        ${tech}
+        <tr><td>H3 cell</td><td>${esc(cell.id)}</td></tr>
+        <tr><td>Centre</td><td>${cell.lat.toFixed(4)}, ${cell.lng.toFixed(4)}</td></tr>
+      </table></details>`;
 }
 
-function renderAbout() {
-  const m = META.metrics, rows = META.models.map(x => `<tr><td>${x.name}</td><td class="num">${x.pr_auc.toFixed(4)}</td><td class="num">${x.roc_auc.toFixed(3)}</td><td class="num">${pct(x.recall_at_5pct, 1)}</td><td class="num">${x.brier.toFixed(5)}</td></tr>`).join("");
-  $("about").innerHTML = `
-  <h2>What the map shows</h2>
-  <p>For every H3 hexagon (resolution 8, about 0.74 km²) in Greater London and every three-hour window of the test year 2024, the model estimates the probability that at least one police-reported injury collision occurs. Only information available before the window starts is used, except the weather of the window itself (in practice this would come from a forecast). Probabilities are calibrated, so a value of 5% means that about one in twenty such cell-windows had a collision.</p>
-  <h2>Data</h2>
-  <ul><li>STATS19 road safety data, Department for Transport (2017–2025)</li><li>DfT road traffic statistics: annual average daily flow and table TRA0307</li><li>Open-Meteo historical weather (hourly, 28 grid points)</li><li>OpenStreetMap road network and points of interest (Geofabrik extract)</li></ul>
-  <h2>Model</h2>
-  <p>LightGBM gradient boosted trees trained on 2018–2022 (all collision windows and 5% of the others), tuned on 2023 with Optuna, corrected for subsampling and calibrated with isotonic regression. Explanations use TreeSHAP.</p>
-  <h2>Test-year performance (2024, ${META.positive_rate_pct} of cell-windows have a collision)</h2>
-  <table style="max-width:640px"><thead><tr><th>Model</th><th class="num">PR-AUC</th><th class="num">ROC-AUC</th><th class="num">Recall@5%</th><th class="num">Brier</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="muted">Recall@5%: share of all collision windows that fall into the 5% of cell-windows with the highest predicted risk.</p>
-  <h2>Project</h2>
-  <p>Machine Learning Team Project, Group 11, Vistula University: Fatih Alkan, Denzel Blessing Sibanda, Solomon Mbedzi, Helin Agze Gulec, Furkan Çokpınar. Code, data pipeline and paper: <a href="${META.repo}">${META.repo}</a>.</p>`;
+function renderDocs() {
+  $("guideLevels").innerHTML = `<div class="legend-list">${LEVELS.map(l => `<div class="lg"><span class="sw" style="background:${l.hex}"></span><span><b>${l.name}</b></span><span>${l.text}</span></div>`).join("")}</div>
+    <p class="muted">The London average is a ${pct(AVG, 2)} chance per hexagon and 3-hour window.</p>`;
+  const lg = META.models.find(m => /LightGBM/.test(m.name)), b0 = META.models[0];
+  $("howGood").innerHTML = `If you flag the 5% of places and times the model rates riskiest, you catch <b>${pct(lg.recall_at_5pct, 0)}</b> of all collisions of 2024, compared with <b>${pct(b0.recall_at_5pct, 0)}</b> when you simply rank places by their past collisions. The probabilities are calibrated: of all area-times rated at about 5%, about 5% really had a collision.`;
+  $("techPerfTitle").textContent = `Test-year performance (2024, ${META.positive_rate_pct} of cell-windows with a collision)`;
+  $("techTable").innerHTML = `<tr><th>Model</th><th class="n">PR-AUC</th><th class="n">ROC-AUC</th><th class="n">Recall@5%</th><th class="n">Brier</th></tr>` +
+    META.models.map(m => `<tr class="${/LightGBM/.test(m.name) ? "win" : ""}"><td>${esc(m.name)}</td><td class="n">${m.pr_auc.toFixed(4)}</td><td class="n">${m.roc_auc.toFixed(3)}</td><td class="n">${pct(m.recall_at_5pct, 1)}</td><td class="n">${m.brier.toFixed(5)}</td></tr>`).join("");
+  $("repoLink").href = META.repo; $("repoLink").textContent = META.repo;
 }
 
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === b.dataset.tab));
-  if (b.dataset.tab === "mapview") setTimeout(() => map.invalidateSize(), 50);
-});
-["date", "win", "showObs", "showTop", "relScale"].forEach(id => $(id).addEventListener("change", update));
-function shiftDay(k) {
-  const d = new Date($("date").value + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + k);
-  const s = d.toISOString().slice(0, 10); if (s >= "2024-01-01" && s <= "2024-12-31") { $("date").value = s; update(); }
-}
+function stopPlay() { if (playing) { clearInterval(playing); playing = null; $("play").innerHTML = "&#9654; Play the whole day"; } }
+$("play").onclick = () => {
+  if (playing) return stopPlay();
+  win = 0; update(); $("play").innerHTML = "&#10074;&#10074; Pause";
+  playing = setInterval(() => { if (win === 7) return stopPlay(); win++; update(); }, 1300);
+};
+function shiftDay(k) { const d = new Date($("date").value + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + k); const s = d.toISOString().slice(0, 10); if (s >= "2024-01-01" && s <= "2024-12-31") { $("date").value = s; update(); } }
 $("prevDay").onclick = () => shiftDay(-1); $("nextDay").onclick = () => shiftDay(1);
-load().catch(e => { document.body.insertAdjacentHTML("afterbegin", `<p style="padding:12px;color:#c0392b">Could not load data: ${e}. Open the page through a web server (e.g. GitHub Pages or <code>python -m http.server</code>).</p>`); });
+["date", "showObs", "showTop", "showNames"].forEach(id => $(id).addEventListener("change", update));
+$("hintClose").onclick = () => { $("hint").remove(); try { localStorage.setItem("hintSeen", "1"); } catch (e) {} };
+try { if (localStorage.getItem("hintSeen")) $("hint").remove(); } catch (e) {}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.tab));
+  if (b.dataset.tab === "mapview" && map) setTimeout(() => map.invalidateSize(), 50);
+});
+load().catch(e => { $("summary").textContent = "Could not load the data (" + e + "). Open the page through a web server, for example GitHub Pages."; });
+}
 </script>
 </body>
 </html>
