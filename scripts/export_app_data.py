@@ -48,7 +48,10 @@ def main() -> None:
         0,
         np.clip(np.round((np.log10(np.maximum(p, 1e-5)) - lo) / (hi - lo) * 255), 1, 255),
     ).astype(np.uint8)
-    q.tofile(OUT / "risk_2024.bin")
+    from PIL import Image
+
+    # one row of pixels per 3-hour window, one column per cell (lossless greyscale PNG)
+    Image.fromarray(q.reshape(-1, C), mode="L").save(OUT / "risk_2024.png", optimize=True)
     json.dump(np.flatnonzero(y).tolist(), open(OUT / "collisions_2024.json", "w"))
 
     # cells: geometry and static attributes
@@ -78,9 +81,9 @@ def main() -> None:
         )
     json.dump(cells, open(OUT / "cells.json", "w"), separators=(",", ":"))
 
-    # SHAP group contributions for the top 1% cell-windows of 2024
+    # SHAP group contributions for the top 0.1% cell-windows of 2024
     booster = lgb.Booster(model_file=str(PREDS / "lightgbm_model.txt"))
-    top = np.argsort(-p)[: int(0.01 * len(p))]
+    top = np.argsort(-p)[: int(0.001 * len(p))]
     top.sort()
     shap_out = {}
     groups = [g for g in GROUPS if any(group_of(f) == g for f in store.features)]

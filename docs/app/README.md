@@ -32,8 +32,8 @@ branch `main`, folder `/docs`), the map is available at
 |------|---------|
 | `meta.json` | Quantisation parameters, alert threshold, model metrics |
 | `cells.json` | H3 cells with boundary, road and traffic attributes |
-| `risk_2024.bin` | One byte per cell-window: log-scale quantised calibrated risk |
+| `risk_2024.png` | Greyscale image, one row per 3-hour window and one column per cell: log-scale quantised calibrated risk |
 | `collisions_2024.json` | Row indices of cell-windows with an observed collision |
-| `shap_top.json` | TreeSHAP group contributions for the top 1% cell-windows |
+| `shap_top.json` | TreeSHAP group contributions for the top 0.1% cell-windows |
 
 The files are produced by `python scripts/export_app_data.py`.

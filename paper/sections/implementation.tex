@@ -129,7 +129,7 @@ fit the isotonic calibrator on the full validation year. Decision thresholds wer
 
 \subsection{Deviations from the Proposed Plan}
 
-The implementation follows \cref{sec:proposed} with five deviations, all caused by compute or data
+The implementation follows \cref{sec:proposed} with six deviations, all caused by compute or data
 availability:
 (1) the hyperparameter search used \nTrialsLGB{} trials for LightGBM and \nTrialsXGB{} for XGBoost
 instead of 100, on a smaller training sample;
@@ -138,5 +138,6 @@ Optuna;
 (3) experiment E6 compares observed window weather with weather from the preceding windows only,
 instead of archived weather forecasts, which are not available for the whole period;
 (4) TreeSHAP was computed on a stratified sample of 20{,}000 test rows instead of all rows;
-(5) confidence intervals use \nBoot{} bootstrap resamples instead of 1{,}000.
+(5) confidence intervals use \nBoot{} bootstrap resamples instead of 1{,}000;
+(6) the variant models of experiments E2--E6 were trained with fewer negatives ($\beta=0.02$) and at most 400 trees, and the spatial-block validation used three folds instead of five. Each variant is compared with a reference model trained in the same way, so the differences remain comparable, but their absolute values differ slightly from Table~\ref{tab:e1}.
 In addition, 2025 data became available and were used as an extra out-of-time test year.

@@ -78,19 +78,22 @@
 
 \begin{abstract}
 Road traffic collisions in large cities remain frequent, while the resources available to
-prevent them are limited. This paper presents the gap analysis and the proposed solution of an
-Urban Accident Risk Prediction System for Greater London. A review of statistical crash-frequency
-models and recent deep spatio-temporal networks identifies six research gaps: information leakage
-in the problem framing, limited integration of heterogeneous factors, extreme class imbalance
-with misleading metrics, optimistic validation, lack of interpretability, and uncalibrated,
-hard-to-reproduce outputs. To address them, we propose to estimate the probability of at least
-one police-reported injury collision for every H3 hexagonal cell and three-hour window, using
-only information available in advance. The system fuses five open data groups (historical
-accidents, traffic exposure, weather, time and road characteristics) and uses a LightGBM model
-with class weighting, negative subsampling with prior correction, isotonic calibration and
-TreeSHAP explanations. Models are validated chronologically on a held-out future year and
-compared with naive, linear, ensemble and neural baselines using PR-AUC, Recall@$k$ and the Brier
-score. No experimental results are reported at this stage.
+prevent them are limited. We present an Urban Accident Risk Prediction System that estimates,
+for every H3 hexagonal cell of Greater London and every three-hour window, the probability of at
+least one police-reported injury collision, using only information available in advance. A
+review of statistical and deep learning approaches identifies six gaps: information leakage,
+limited integration of heterogeneous factors, extreme class imbalance with misleading metrics,
+optimistic validation, lack of interpretability, and uncalibrated outputs. The system fuses five
+open data groups (accident history, traffic exposure, weather, time and road characteristics)
+into \nFeatures{} features and trains a LightGBM model with negative subsampling, class
+weighting, prior correction, isotonic calibration and TreeSHAP explanations. Trained on
+2018--2022, tuned on 2023 and tested once on 2024 (\posRateTest\% positive cell-windows), the
+model reaches a PR-AUC of \lgbPRAUC{} and ROC-AUC of \lgbROCAUC, and the top 5\% of cell-windows
+contain \lgbRfivePct\% of all collision windows compared with \bzeroRfivePct\% for a
+historical-rate baseline. It outperforms naive, linear and random-forest baselines and matches
+XGBoost, keeps its performance on 2025, and gives well-calibrated probabilities. Ablation,
+imbalance, validation, leakage and weather experiments quantify each design choice. Data
+pipeline, models, an interactive risk map and all results are openly available.
 \end{abstract}
 
 \begin{CCSXML}

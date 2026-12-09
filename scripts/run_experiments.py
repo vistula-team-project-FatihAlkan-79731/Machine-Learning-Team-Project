@@ -44,7 +44,8 @@ VAL_YEAR, TEST_YEAR, EXTRA_YEAR = 2023, 2024, 2025
 BETA = 0.05  # share of negatives kept for training
 BETA_HPO = 0.02  # smaller sample for hyperparameter search
 BETA_VAL = 0.2  # validation subsample for early stopping and search
-ABL_ROUNDS = 800  # tree cap for the E2-E6 variant models (time budget)
+ABL_ROUNDS = 400  # tree cap for the E2-E6 variant models (time budget)
+BETA_ABL = 0.02  # negative share for the E2-E6 variant models (time budget)
 MODELS = [
     "B0_historical_rate",
     "B1_logistic_regression",
@@ -442,7 +443,7 @@ def run_variant(
     params, pw = fixed_lgbm(store, P)
     pw = pw if pos_weight is None else pos_weight
     train_years = train_years or TRAIN_YEARS
-    tr = T.load_sample(store, train_years, BETA, features, cell_mask=cell_mask_train)
+    tr = T.load_sample(store, train_years, BETA_ABL, features, cell_mask=cell_mask_train)
     va_year = max(train_years) + 1
     va = T.load_sample(store, [va_year], BETA_VAL, features, cell_mask=cell_mask_train)
     if extra_train is not None:
@@ -544,19 +545,19 @@ def random_split_experiment(store, P, feats):
         return load_json(path)
     params, pw = fixed_lgbm(store, P)
     years = TRAIN_YEARS + [VAL_YEAR, TEST_YEAR]
-    s = T.load_sample(store, years, BETA, feats)
+    s = T.load_sample(store, years, BETA_ABL, feats)
     rng = np.random.default_rng(7)
     test = rng.random(len(s.y)) < 0.2
     fit_idx = np.flatnonzero(~test)
     val_mask = rng.random(len(fit_idx)) < 0.1
     tr = T.Sample(s.X[fit_idx[~val_mask]], s.y[fit_idx[~val_mask]], s.year, s.row, feats)
     va = T.Sample(s.X[fit_idx[val_mask]], s.y[fit_idx[val_mask]], s.year, s.row, feats)
-    b = T.lgbm_fit(tr, va, params, pw)
+    b = T.lgbm_fit(tr, va, params, pw, num_boost_round=ABL_ROUNDS)
     p_rand = T.lgbm_predict(b, s.X[test])
     # chronological model on the 2024 rows of the same subsampled design
-    tr2 = T.load_sample(store, TRAIN_YEARS, BETA, feats)
+    tr2 = T.load_sample(store, TRAIN_YEARS, BETA_ABL, feats)
     va2 = T.load_sample(store, [VAL_YEAR], BETA_VAL, feats)
-    b2 = T.lgbm_fit(tr2, va2, params, pw)
+    b2 = T.lgbm_fit(tr2, va2, params, pw, num_boost_round=ABL_ROUNDS)
     m24 = s.year == TEST_YEAR
     out = {
         "note": "both evaluated on subsampled rows (all positives, 5% of negatives)",
@@ -568,7 +569,7 @@ def random_split_experiment(store, P, feats):
     return out
 
 
-def spatial_block_experiment(store, P, feats, interim, folds: int = 5):
+def spatial_block_experiment(store, P, feats, interim, folds: int = 3):
     """Hold out whole H3 resolution-6 parent blocks: train without them, predict them in 2024."""
     path = P.json("variant_spatial_blocks")
     if path.exists():
@@ -582,9 +583,9 @@ def spatial_block_experiment(store, P, feats, interim, folds: int = 5):
     params, pw = fixed_lgbm(store, P)
     pred = np.full(store.n_rows(TEST_YEAR), np.nan, dtype=np.float32)
     for k in range(folds):
-        tr = T.load_sample(store, TRAIN_YEARS, BETA, feats, cell_mask=fold != k)
+        tr = T.load_sample(store, TRAIN_YEARS, BETA_ABL, feats, cell_mask=fold != k)
         va = T.load_sample(store, [VAL_YEAR], BETA_VAL, feats, cell_mask=fold != k)
-        b = T.lgbm_fit(tr, va, params, pw)
+        b = T.lgbm_fit(tr, va, params, pw, num_boost_round=ABL_ROUNDS)
         p = T.predict_year(
             lambda X, b=b: T.lgbm_predict(b, X), store, TEST_YEAR, feats, cell_mask=fold == k
         )
@@ -632,12 +633,12 @@ def leakage_experiment(store, P, feats, interim):
         extra = np.concatenate([scene(int(yr), s.row[s.year == yr]) for yr in np.unique(s.year)])
         return T.Sample(np.hstack([s.X, extra]), s.y, s.year, s.row, s.features + attrs)
 
-    tr0 = T.load_sample(store, TRAIN_YEARS, BETA, feats)
+    tr0 = T.load_sample(store, TRAIN_YEARS, BETA_ABL, feats)
     va0 = T.load_sample(store, [VAL_YEAR], BETA_VAL, feats)
-    te0 = T.load_sample(store, [TEST_YEAR], BETA, feats)
-    b0 = T.lgbm_fit(tr0, va0, params, pw)
+    te0 = T.load_sample(store, [TEST_YEAR], BETA_ABL, feats)
+    b0 = T.lgbm_fit(tr0, va0, params, pw, num_boost_round=ABL_ROUNDS)
     tr, va, te = augment(tr0), augment(va0), augment(te0)
-    b = T.lgbm_fit(tr, va, params, pw)
+    b = T.lgbm_fit(tr, va, params, pw, num_boost_round=ABL_ROUNDS)
     base = te0
     out = {
         "note": "evaluated on subsampled 2024 rows (all positives, 5% of negatives)",

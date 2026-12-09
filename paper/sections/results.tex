@@ -2,16 +2,16 @@
 \label{sec:results}
 
 All numbers in this section refer to the full, unsubsampled test year 2024
-(\nRowsYear{} cell-windows, \nCollTest{} with at least one collision, a positive rate of
-\posRateTest) unless a table says otherwise. The test year was evaluated once, after all model
+(\nRowsYear{} million cell-windows, \nCollTest{} recorded collisions; \posRateTest\% of the cell-windows
+contain at least one collision) unless a table says otherwise. The test year was evaluated once, after all model
 choices had been fixed on the 2023 validation year.
 
 \subsection{Exploratory analysis}
 
 Collisions are strongly concentrated in space and time. The 10\% of cells with the most
-collisions in the training years account for \shareTopTen{} of all collisions, and collision
+collisions in the training years account for \shareTopTen\% of all collisions, and collision
 counts per cell show clear positive spatial autocorrelation (Moran's $I=\moransI$,
-$p=\moransP$). The busiest three-hour window starts at \peakHour{}:00
+$p=\moransP$). The busiest hour of the day starts at \peakHour{}:00
 (Figure~\ref{fig:eda}). These two observations motivate the history and spatial-lag features
 and the cyclic time-of-day encoding.
 
@@ -27,16 +27,16 @@ and the cyclic time-of-day encoding.
 \subsection{E1: Model comparison}
 
 Table~\ref{tab:e1} compares the proposed LightGBM model with the five baselines. LightGBM reaches
-a PR-AUC of \lgbPRAUC{}, \liftPRAUC{} times the positive rate and \relGainBzero{} above the
+a PR-AUC of \lgbPRAUC{}, \liftPRAUC{} times the positive rate and \relGainBzero\% above the
 historical-rate baseline B0 (PR-AUC \bzeroPRAUC). Ranking quality is what matters for patrol and
 inspection planning: the 5\% of cell-windows with the highest predicted risk contain
-\lgbRfivePct{} of all collision windows of 2024, compared with \bzeroRfivePct{} for B0. The
+\lgbRfivePct\% of all collision windows of 2024, compared with \bzeroRfivePct\% for B0. The
 confidence intervals of the PR-AUC difference to LightGBM come from a moving-block bootstrap
 over days (\nBoot{} resamples, 7-day blocks). Figure~\ref{fig:pr} shows the precision--recall
 curves and the share of collisions captured as a function of the share of cell-windows flagged.
 
 \begin{table*}[t]
-  \caption{E1: Test-year (2024) performance on all \nRowsYear{} cell-windows. $\Delta$PR-AUC is
+  \caption{E1: Test-year (2024) performance on all \nRowsYear{} million cell-windows. $\Delta$PR-AUC is
   the difference to LightGBM with a 95\% moving-block bootstrap interval.}
   \label{tab:e1}
   \small
@@ -85,7 +85,7 @@ evaluated on the full test grid and are therefore compared on the subsampled 202
 \end{table}
 
 \begin{table}[t]
-  \caption{Designs compared on subsampled 2024 data ($\beta=0.2$); values are not comparable
+  \caption{Designs compared on subsampled 2024 data ($\beta=0.02$); values are not comparable
   with Table~\ref{tab:e1}.}
   \label{tab:subsampled}
   \small

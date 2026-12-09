@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Urban Accident Risk Prediction System — London risk map</title>
+<meta name="claude:search" content="Interactive map of predicted road collision risk for hexagonal grid cells across a city, one map per date and three-hour window. Pick a date and time, see risk colours, observed collisions and the highest-risk cells, and click a cell for its explanation. A risk heat map and model performance summary.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -126,15 +127,24 @@ function windowIndex() {
   return day * 8 + Number($("win").value);
 }
 
+async function loadRisk(url) {
+  const img = new Image(); img.src = url; await img.decode();
+  const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext("2d", { willReadFrequently: true, colorSpace: "srgb" }); ctx.drawImage(img, 0, 0);
+  const rgba = ctx.getImageData(0, 0, img.width, img.height).data, out = new Uint8Array(img.width * img.height);
+  for (let i = 0; i < out.length; i++) out[i] = rgba[4 * i];
+  return out;
+}
+
 async function load() {
   const [meta, cells, buf, obs, shap] = await Promise.all([
     fetch("data/meta.json").then(r => r.json()),
     fetch("data/cells.json").then(r => r.json()),
-    fetch("data/risk_2024.bin").then(r => r.arrayBuffer()),
+    loadRisk("data/risk_2024.png"),
     fetch("data/collisions_2024.json").then(r => r.json()),
     fetch("data/shap_top.json").then(r => r.json()).catch(() => ({})),
   ]);
-  META = meta; CELLS = cells; RISK = new Uint8Array(buf); SHAP = shap;
+  META = meta; CELLS = cells; RISK = buf; SHAP = shap;
   obs.forEach(k => OBS.add(k));
   WINDOWS.forEach((w, i) => { const o = document.createElement("option"); o.value = i; o.textContent = w; $("win").appendChild(o); });
   $("win").value = 5;
@@ -202,7 +212,7 @@ function selectCell(c, pan = false) {
   if (pan) map.panTo([cell.lat, cell.lng]);
   let rank = 1; for (let j = 0; j < C; j++) if (riskOf(RISK[w * C + j]) > p) rank++;
   const s = SHAP[key];
-  let shapHtml = `<p class="muted">Feature explanations are stored for the highest-risk cell-windows of 2024 (top 1%). This cell-window is not among them.</p>`;
+  let shapHtml = `<p class="muted">Feature explanations are stored for the highest-risk cell-windows of 2024 (top 0.1%). This cell-window is not among them.</p>`;
   if (s) {
     const m = Math.max(...s.map(Math.abs), 0.01);
     shapHtml = META.groups.map((g, i) => {
