@@ -33,6 +33,8 @@ https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Pr
 | `cells.json` | H3 cells with boundary, road and traffic attributes |
 | `risk_2024.png` | Greyscale image, one row per 3-hour window and one column per cell: log-scale quantised calibrated risk |
 | `collisions_2024.json` | Row indices of cell-windows with an observed collision |
+| `boroughs.json` | Outlines and label positions of the 33 London boroughs (built from the cells) |
 | `shap_top.json` | TreeSHAP group contributions for the top 0.1% cell-windows |
 
-The files are produced by `python scripts/export_app_data.py`.
+The files are produced by `python scripts/export_app_data.py` followed by
+`python scripts/add_app_areas.py` (borough names and outlines).
