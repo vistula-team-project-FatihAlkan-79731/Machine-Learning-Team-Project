@@ -1,0 +1,12 @@
+{
+  "folds": 3,
+  "parent_resolution": 6,
+  "n_blocks": 66,
+  "spatial_holdout_2024": {
+    "pr_auc": 0.014018217458963873,
+    "roc_auc": 0.8208861965589528,
+    "recall_at_5pct": 0.2862358875810713,
+    "positive_rate": 0.0029485475269314366,
+    "n": 7059408
+  }
+}

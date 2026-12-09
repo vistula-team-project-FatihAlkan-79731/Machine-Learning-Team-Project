@@ -1,0 +1,34 @@
+\paragraph{E3: Feature groups.} Removing any single group lowers the test PR-AUC only slightly. The
+largest losses come from removing time and calendar features (0.0145 to 0.0140) and accident
+history (0.0142), followed by road characteristics (0.0143); removing traffic or weather has
+almost no effect. A model with accident history alone, however, falls to 0.0114, the level of
+the historical-rate baseline. The groups therefore carry largely overlapping information: long-run
+accident history already reflects where traffic and busy roads are, and the other groups can
+partly replace it when it is removed. Their joint contribution is substantial, while the marginal
+contribution of each is small.
+
+\paragraph{E4: Class imbalance.} Training without class weighting and with a focal loss
+($\gamma=2$) gives the same PR-AUC (0.0144) and Recall@5\% as class weighting. Once negatives are
+subsampled and the prior is corrected afterwards, the choice of loss weighting no longer matters
+for ranking quality.
+
+\paragraph{E6: Weather available at prediction time.} Replacing the weather of the window itself
+with the weather of the preceding windows leaves the performance unchanged (0.0144). Weather adds
+little at this spatial and temporal resolution, and the model can be deployed without a weather
+forecast.
+
+\paragraph{E5: Validation strategy.} Excluding the COVID-19 years 2020--2021 from training does not
+change the result, so the pandemic period neither helps nor harms. When whole spatial blocks
+(H3 resolution-6 parents) are held out, PR-AUC drops by only 3\% (0.0140), so the model also
+works for areas it has not seen. The backtests on 2021 and 2022 reach PR-AUC values of 0.0167 and
+0.0157; relative to the higher positive rates of those years (0.33\%), this is the same lift of
+about five times the positive rate as in 2024, so the performance is stable over time. A random
+80/20 split of all years, in contrast, gives a PR-AUC 10\% higher than the chronological split on
+the same subsampled design (0.433 versus 0.394, Table~\ref{tab:subsampled}), confirming that
+random splits overstate what a deployed model would achieve.
+
+\paragraph{E2: Leakage.} Adding the police-recorded scene attributes (light, road surface and
+weather conditions, junction detail, speed limit) yields a perfect PR-AUC and ROC-AUC of 1.0.
+These attributes exist only for windows in which a collision was recorded, so they reveal the
+label. This illustrates gap G1: models that use such attributes as predictors report accuracy
+that cannot be achieved before the collision happens.

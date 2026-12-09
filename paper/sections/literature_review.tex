@@ -1,0 +1,89 @@
+\section{Literature Review}
+\label{sec:literature}
+
+This section reviews the research on which the project builds. It follows four lines of work:
+statistical crash-frequency models, machine learning for crash prediction, deep spatio-temporal
+models for citywide risk, and the evaluation practice used in these studies.
+\Cref{tab:literature} summarises the studies that are closest to our system.
+
+\subsection{Statistical Crash-Frequency Models}
+
+Traditional road safety analysis relates the number of crashes on a road segment, junction or
+area to traffic exposure and road design. Poisson and negative binomial regression, and their
+extensions with random parameters or zero-inflation, are the standard tools
+\cite{lord2010statistical,mannering2014analytic}. These models are interpretable and handle
+over-dispersed count data well. However, they are usually estimated on data aggregated over
+months or years, they assume a fixed functional form, and they model non-linear interactions only
+when these are specified by hand. Spatial approaches extend them with spatial correlation
+between neighbouring units \cite{ziakopoulos2020review}. A recurring finding is that traffic
+exposure is one of the strongest explanatory variables, and that weather effects are real but
+mixed: precipitation increases crash frequency on the same day, while a dry spell before rain
+amplifies the effect \cite{theofilatos2014review,eisenberg2004mixed}.
+
+\subsection{Machine Learning for Crash Prediction}
+
+Machine learning methods relax the functional-form assumptions of statistical models. A
+systematic review by Silva et al.\ \cite{silva2020machine} groups this work into crash-frequency,
+crash-severity and combined models, and finds that road and environmental factors are the most
+frequently used inputs. Early studies applied support vector machines to real-time crash risk
+evaluation \cite{yu2013svm}, and comparisons between machine learning and deep learning for
+real-time crash prediction show that no single family dominates \cite{theofilatos2019comparing}.
+Gradient boosting has become a strong choice for tabular safety data: Parsa et al.\ used XGBoost
+to detect accidents from real-time traffic, network, land-use and weather features, and used SHAP
+to explain the predictions \cite{parsa2020toward}. In an earlier study they showed that the strong
+imbalance between accident and non-accident cases must be handled explicitly
+\cite{parsa2019imbalanced}. Wen et al.\ combined LightGBM with SHAP to quantify how risk factors
+affect different crash types on road segments \cite{wen2021quantifying}. These studies show that
+boosted trees with SHAP give accurate and interpretable models. Most of them, however, work on
+highway segments with detector data, not on a whole city at short time intervals.
+
+\subsection{Deep Spatio-Temporal Models for Citywide Risk}
+
+A second group of studies predicts accident risk over a citywide grid. Chen et al.\ inferred
+accident risk in Japan from large-scale GPS mobility data with a stacked denoising autoencoder
+\cite{chen2016learning}. Ren et al.\ used an LSTM on historical accident records in Beijing
+\cite{ren2018deep}. Yuan et al.\ proposed Hetero-ConvLSTM, which handles spatial heterogeneity in
+state-wide data from Iowa \cite{yuan2018hetero}. Bao et al.\ combined convolutional and recurrent
+layers with multi-source data, including taxi GPS records, for short-term citywide crash risk and
+compared several spatio-temporal resolutions \cite{bao2019spatiotemporal}. Moosavi et al.\
+released the US-Accidents dataset and the Deep Accident Prediction model, which predicts accidents
+in 5\,km\,$\times$\,5\,km regions and 15-minute intervals \cite{moosavi2019countrywide,
+moosavi2019accident}. RiskOracle \cite{zhou2020riskoracle} and GSNet \cite{wang2021gsnet} added
+graph and attention components and explicit treatment of zero-inflated data in New York City,
+Suzhou and Chicago. These models capture complex spatio-temporal patterns, but they often depend
+on proprietary or real-time mobility data, and they do not explain their predictions.
+
+\subsection{Evaluation Practice}
+
+Accident data are extremely imbalanced at fine resolution, so accuracy and even ROC-AUC can look
+high for weak models; precision--recall based measures are more informative in this setting
+\cite{he2009learning,saito2015precision}. Spatio-temporal data are also dependent: random
+cross-validation lets information from the future and from neighbouring locations leak into
+training and produces optimistic estimates \cite{roberts2017cross,cerqueira2020evaluating}.
+Finally, decision makers need reliable probabilities, but calibration is rarely checked; tree
+ensembles and resampled training data are known to distort probabilities unless they are
+corrected \cite{niculescu2005predicting,dalpozzolo2015calibrating}.
+
+\begin{table*}[t]
+\centering
+\caption{Summary of representative studies on accident risk prediction.}
+\label{tab:literature}
+\footnotesize
+\begin{tabularx}{\textwidth}{L{3.0cm} L{3.6cm} L{3.2cm} Y}
+\toprule
+\textbf{Study} & \textbf{Data and region} & \textbf{Method} & \textbf{Limitation relevant to this project} \\
+\midrule
+Lord and Mannering \cite{lord2010statistical}; Mannering and Bhat \cite{mannering2014analytic} & Reviews of crash-frequency studies & Poisson, negative binomial and extensions & Aggregated over long periods; fixed functional forms; not intended for short-term prediction. \\
+Yu and Abdel-Aty \cite{yu2013svm} & Freeway detector data & Support vector machine & Segment-level real-time model; not citywide; relies on detector data. \\
+Chen et al.\ \cite{chen2016learning} & Japan; GPS mobility and accident records & Stacked denoising autoencoder & Proprietary mobility data; no explanations. \\
+Ren et al.\ \cite{ren2018deep} & Beijing; accident records & LSTM on a citywide grid & Accident history only; no weather or road design. \\
+Yuan et al.\ \cite{yuan2018hetero} & Iowa, USA; heterogeneous spatio-temporal data & Hetero-ConvLSTM & Limited interpretability; coarse resolution for intra-urban use. \\
+Bao et al.\ \cite{bao2019spatiotemporal} & Citywide grid; multi-source data including taxi GPS & Spatio-temporal deep learning & Depends on mobility data that are rarely open; black box. \\
+Moosavi et al.\ \cite{moosavi2019accident} & Six US cities (US-Accidents) & Deep Accident Prediction (DAP) & 5\,km regions; labels from traffic-event feeds rather than injury records. \\
+Parsa et al.\ \cite{parsa2020toward} & Highway real-time traffic, network, land-use, weather & XGBoost with SHAP & Accident detection after the event on highways, not ex-ante urban risk. \\
+Zhou et al.\ \cite{zhou2020riskoracle} & New York City, Suzhou & RiskOracle (multi-task graph network) & Requires real-time traffic data; no feature-level explanations. \\
+Wang et al.\ \cite{wang2021gsnet} & New York City, Chicago & GSNet with weighted loss & Black box; no calibrated probabilities. \\
+Wen et al.\ \cite{wen2021quantifying} & Roadway segments & LightGBM with SHAP & Segment-level factor analysis; no short-term, citywide prediction. \\
+\bottomrule
+\end{tabularx}
+\end{table*}

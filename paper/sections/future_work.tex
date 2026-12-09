@@ -1,0 +1,31 @@
+\section{Future Work}
+\label{sec:future}
+
+Several extensions follow directly from the results and limitations of this study.
+
+\paragraph{Forecast-based weather.} The main model uses the observed weather of each window, while a
+deployed system would use a short-term forecast. Experiment E6 shows how much performance remains
+when only the weather of the preceding windows is used. The next step is to train and evaluate the
+model with archived numerical weather forecasts, which Open-Meteo provides for recent years, so that
+the reported performance matches what an operational system would achieve.
+
+\paragraph{Dynamic traffic and road data.} Traffic exposure is based on annual counts and a national
+time-of-day profile, and the road network reflects its current state. Hourly traffic from automatic
+counters or congestion data, and historical snapshots of OpenStreetMap, would remove two important
+sources of error and would allow the model to react to road works, events and new 20\,mph zones.
+
+\paragraph{Severity and vulnerable road users.} The target merges slight, serious and fatal
+collisions. Separate or multi-task models for killed or seriously injured casualties and for
+pedestrians, cyclists and motorcyclists would better match the priorities of road safety policy,
+although these events are much rarer and will need stronger regularisation or coarser resolution.
+
+\paragraph{Spatio-temporal deep learning on the same data.} Our comparison included a multilayer
+perceptron but not convolutional, recurrent or graph models. Training such models on exactly the
+same open, leakage-free data and splits would give a fair answer to whether their added complexity
+pays off for citywide risk prediction.
+
+\paragraph{Transfer and deployment.} Because STATS19 covers the whole of Great Britain, the pipeline
+can be applied to other cities by changing the boundary and police-force filter. Testing how well a
+model trained in London transfers to cities such as Manchester or Birmingham, and building a small
+web service that publishes the next day's risk map with explanations, are natural next steps
+towards practical use.

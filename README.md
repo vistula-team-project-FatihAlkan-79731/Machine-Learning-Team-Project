@@ -2,9 +2,11 @@
 
 **📄 Overleaf project:** [https://www.overleaf.com/project/6b060c04e2ca21afb91b3d88/share#e13afaa6995383fe55032fde3958ebc94222bf5a139b3d31](https://www.overleaf.com/project/6b060c04e2ca21afb91b3d88/share#e13afaa6995383fe55032fde3958ebc94222bf5a139b3d31)
 
-*Read-only link to our paper on Overleaf, in the ACM conference proceedings format. It contains
-the Gap Analysis (Section 1) and the Proposed Solution (Section 2). The same paper is also available here as a
-[PDF](paper/Urban_Accident_Risk_Paper.pdf).*
+*Read-only link to our paper on Overleaf, in the ACM conference proceedings format. The same paper is
+also available here as a [PDF](paper/Urban_Accident_Risk_Paper.pdf).*
+
+**🗺️ Interactive risk map:** [`docs/app/`](docs/app/) — a browser app that shows the predicted risk for
+every cell and three-hour window of 2024 (see [Interactive risk map](#interactive-risk-map)).
 
 A machine learning system that predicts the risk of road traffic accidents in urban areas using
 **historical accident data, traffic conditions, weather, time and road characteristics**.
@@ -15,8 +17,7 @@ that at least one police-reported injury collision will occur, using only inform
 available before the window starts. The output is a calibrated, explainable risk score that can
 be ranked into risk maps and priority lists.
 
-> **Status:** Proposed solution defined and presented (see [Documents](#documents)). Implementation in progress.
-> No experimental results have been produced yet.
+> **Status:** Implementation, experiments, interactive risk map and paper completed (December 2026).
 
 ---
 
@@ -125,6 +126,59 @@ Download the collision data (example):
 
 ```bash
 python scripts/download_data.py stats19 --years 2018 2019 2020 2021 2022 2023 2024
+```
+
+---
+
+## Results
+
+Test year 2024 (7.06 million cell-windows, 0.29% contain at least one collision), evaluated
+once after all choices were fixed on 2023. 2025 is an additional out-of-time year.
+
+| Model | PR-AUC 2024 | ROC-AUC 2024 | Recall@5% | Recall@10% | PR-AUC 2025 |
+|-------|------------:|-------------:|----------:|-----------:|------------:|
+| B0 Historical rate | 0.0115 | 0.789 | 26.1% | 40.4% | 0.0116 |
+| B1 Logistic regression | 0.0134 | 0.817 | 28.3% | 45.0% | 0.0135 |
+| B2 Random forest | 0.0138 | 0.819 | 28.6% | 44.8% | 0.0139 |
+| B3 MLP | 0.0139 | 0.821 | 29.0% | 45.3% | 0.0140 |
+| B4 XGBoost | 0.0140 | 0.822 | 29.2% | 45.5% | 0.0142 |
+| **LightGBM (proposed)** | 0.0140 | 0.822 | 29.2% | 45.6% | 0.0141 |
+
+* Flagging the 5% of cell-windows with the highest predicted risk captures about 29% of all
+  collision windows (B0: 26%); the top 10% capture about 46%.
+* LightGBM and XGBoost are equally good (bootstrap interval of the PR-AUC difference includes 0);
+  both are clearly better than the historical, linear and random-forest baselines.
+* After prior correction and isotonic calibration the predicted probabilities are well calibrated
+  (ECE ≈ 0.0001).
+* Ablation, imbalance, validation, leakage and weather experiments (E2–E6), calibration (E7) and
+  TreeSHAP explanations (E8) are reported in the paper; all numbers are in
+  [`results/metrics/`](results/metrics/) and figures in [`results/figures/`](results/figures/).
+
+---
+
+## Interactive risk map
+
+[`docs/app/`](docs/app/) is a static web application (no server needed):
+
+* choose a date and three-hour window of 2024 and see the calibrated risk of every cell,
+* compare with the collisions that actually happened and highlight the top-5% alert cells,
+* click a cell for its rank, road and traffic profile and a TreeSHAP explanation.
+
+Run it locally with `cd docs/app && python -m http.server 8000` and open http://localhost:8000.
+With GitHub Pages enabled (Settings → Pages → branch `main`, folder `/docs`) it is available at
+`https://<owner>.github.io/Machine-Learning-Team-Project/app/`.
+
+---
+
+## Reproducing the results
+
+```bash
+python scripts/acquire_data.py          # download STATS19, DfT traffic, Open-Meteo weather, OSM
+python scripts/build_features.py        # build the feature store (about 12 GB)
+python scripts/run_experiments.py       # HPO, models, evaluation, experiments E2-E8
+python scripts/make_figures.py          # figures in results/figures
+python scripts/export_paper_assets.py   # numbers and tables for the paper
+python scripts/export_app_data.py       # data files for the interactive map
 ```
 
 ---

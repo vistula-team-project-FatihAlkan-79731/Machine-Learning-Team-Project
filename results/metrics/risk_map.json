@@ -1,0 +1,7 @@
+{
+  "window": "2024-12-12 15:00:00",
+  "collisions_in_window": 29,
+  "cells_with_collision": 27,
+  "corr_mean_risk_vs_observed_rate": 0.9659102552386601,
+  "top5pct_cells_share_of_2024_positive_windows": 0.2383377372087437
+}

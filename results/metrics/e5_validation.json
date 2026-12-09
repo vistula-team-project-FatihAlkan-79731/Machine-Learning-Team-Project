@@ -1,0 +1,100 @@
+{
+  "chronological_2024": {
+    "features": 55,
+    "train_years": [
+      2018,
+      2019,
+      2020,
+      2021,
+      2022
+    ],
+    "best_iteration": 398,
+    "2024": {
+      "pr_auc": 0.014454707704056843,
+      "roc_auc": 0.8222940258408631,
+      "recall_at_5pct": 0.2903194811434062,
+      "positive_rate": 0.0029485475269314366,
+      "n": 7059408
+    },
+    "minutes": 4.783056008815765
+  },
+  "backtest_2021": {
+    "features": 55,
+    "train_years": [
+      2018,
+      2019
+    ],
+    "best_iteration": 192,
+    "2021": {
+      "pr_auc": 0.016710574042388363,
+      "roc_auc": 0.8272119254440314,
+      "recall_at_5pct": 0.307342855894815,
+      "positive_rate": 0.003251791162650637,
+      "n": 7040120
+    },
+    "minutes": 1.709223985671997
+  },
+  "backtest_2022": {
+    "features": 55,
+    "train_years": [
+      2018,
+      2019,
+      2020
+    ],
+    "best_iteration": 70,
+    "2022": {
+      "pr_auc": 0.01570267153383921,
+      "roc_auc": 0.819505312016356,
+      "recall_at_5pct": 0.2900455209138538,
+      "positive_rate": 0.003307614074760089,
+      "n": 7040120
+    },
+    "minutes": 0.963951317469279
+  },
+  "without_covid_years": {
+    "features": 55,
+    "train_years": [
+      2018,
+      2019,
+      2022
+    ],
+    "best_iteration": 376,
+    "2024": {
+      "pr_auc": 0.014370239661221015,
+      "roc_auc": 0.8218331353324588,
+      "recall_at_5pct": 0.2910401153014653,
+      "positive_rate": 0.0029485475269314366,
+      "n": 7059408
+    },
+    "minutes": 2.9268744508425395
+  },
+  "random_split": {
+    "note": "both evaluated on subsampled rows (all positives, 2% of negatives)",
+    "random_split_test": {
+      "pr_auc": 0.4329906171812619,
+      "roc_auc": 0.8263033220834182,
+      "recall_at_5pct": 0.19586355984210968,
+      "positive_rate": 0.14158159494400024,
+      "n": 228808
+    },
+    "chronological_test_2024_subsampled": {
+      "pr_auc": 0.39369384098504995,
+      "roc_auc": 0.8215709781915614,
+      "recall_at_5pct": 0.19466730952262878,
+      "positive_rate": 0.12900127470493317,
+      "n": 161355
+    }
+  },
+  "spatial_blocks": {
+    "folds": 3,
+    "parent_resolution": 6,
+    "n_blocks": 66,
+    "spatial_holdout_2024": {
+      "pr_auc": 0.014018217458963873,
+      "roc_auc": 0.8208861965589528,
+      "recall_at_5pct": 0.2862358875810713,
+      "positive_rate": 0.0029485475269314366,
+      "n": 7059408
+    }
+  }
+}
