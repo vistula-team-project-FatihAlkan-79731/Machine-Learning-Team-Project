@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urban Accident Risk Prediction System — Final Presentation</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap">
+<style>
+html,body{margin:0;background:#0d1322;height:100%;overflow:hidden}
+.stage{position:fixed;inset:0;display:grid;place-items:center}
+.deck section{width:1920px;height:1080px;position:absolute;left:0;top:0;box-sizing:border-box;display:none;overflow:hidden}
+.deck section.on{display:flex}
+.deck{position:relative;width:1920px;height:1080px;transform-origin:center center}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;align-items:center;padding:10px;font:14px Arial,sans-serif;color:#c9d3e3}
+.bar button{background:#1d2a44;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit}
+@media print{*{animation:none!important}html,body{height:auto;overflow:visible;background:none}.stage{position:static;display:block}.deck{transform:none!important}.deck section{display:flex!important;position:relative;page-break-after:always}.bar{display:none}}
+@page{size:1920px 1080px;margin:0}
+section { padding:128px 128px 160px; background:#F7F6F2; color:#14213D; font-family:'Inter', Arial, sans-serif; display:flex; flex-direction:column; gap:40px; }
+section.dark { background:#14213D; color:#F7F6F2; }
+h1, h2, h3 { font-family:'Space Grotesk', Arial, sans-serif; margin:0; }
+h1 { font-size:96px; line-height:1.05; font-weight:700; }
+h2 { font-size:64px; line-height:1.1; font-weight:700; }
+h3 { font-size:32px; line-height:1.2; font-weight:600; }
+p { font-size:28px; line-height:1.45; margin:0; color:#4A5568; }
+.dark p { color:#C9D3E3; }
+.eyebrow { font-size:24px; font-weight:600; color:#C8371E; letter-spacing:0.02em; }
+.dark .eyebrow { color:#F2795F; }
+.lead { font-size:36px; color:#14213D; }
+.dark .lead { color:#F7F6F2; }
+.foot { position:absolute; left:128px; bottom:64px; width:1664px; font-size:24px; color:#7A8597; }
+.row { display:flex; gap:32px; }
+.card { flex:1; background:#FFFFFF; border:2px solid #E2DED5; border-radius:16px; padding:36px; display:flex; flex-direction:column; gap:14px; }
+.card p { font-size:26px; }
+.num { font-family:'Space Grotesk', Arial, sans-serif; font-size:80px; font-weight:700; line-height:1; color:#C8371E; }
+.dark .num { color:#F2795F; }
+.big { font-size:120px; }
+.label { font-size:24px; color:#4A5568; }
+.dark .label { color:#C9D3E3; }
+.steps { display:flex; gap:0; }
+.step { flex:1; padding:32px 28px; border-top:8px solid #14213D; background:#EFECE5; display:flex; flex-direction:column; gap:12px; }
+.step + .step { border-left:2px solid #F7F6F2; }
+.step.hl { border-top-color:#C8371E; }
+.step p { font-size:24px; }
+table { border-collapse:collapse; width:100%; font-size:28px; }
+th { text-align:left; font-family:'Space Grotesk', Arial, sans-serif; font-size:24px; color:#4A5568; padding:12px 16px; border-bottom:3px solid #14213D; }
+td { padding:14px 16px; border-bottom:1px solid #DDD8CE; }
+td.r, th.r { text-align:right; }
+tr.win td { background:#FBE3DC; font-weight:600; }
+.names { font-size:26px; line-height:1.6; color:#C9D3E3; }
+.chip { display:inline-block; font-size:22px; font-weight:600; padding:6px 14px; border-radius:999px; background:#FBE3DC; color:#8E2414; }
+.mapimg { width:1664px; height:612px; object-fit:contain; background:#FFFFFF; border-radius:12px; }
+.rise { animation: rise .6s ease-out both; }
+.d1 { animation-delay:.15s; } .d2 { animation-delay:.3s; } .d3 { animation-delay:.45s; } .d4 { animation-delay:.6s; }
+@keyframes rise { from { opacity:0; transform:translateY(24px); } }
+
+</style></head><body>
+<div class="stage"><div class="deck" id="deck">
+<section id="cover" class="dark" style="justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:28px">
+<p class="eyebrow">Machine Learning Team Project · Group 11 · Vistula University</p>
+<h1 style="width:1500px">Urban Accident Risk Prediction System</h1>
+<p class="lead" style="width:1400px">Where and when will the next injury collision happen in London? A calibrated, explainable risk score for every hexagon and every three hours.</p>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end">
+<p class="names">Fatih Alkan (79731) · Denzel Blessing Sibanda (79826) · Solomon Mbedzi (79788)<br>Helin Agze Gulec (79879) · Furkan Çokpınar (79791)</p>
+<p class="names" style="text-align:right">Supervisor: mgr. inż. Kumar Nalinaksh<br>January 2027</p>
+</div>
+
+</section>
+
+<section id="task">
+<p class="eyebrow">The task</p>
+<h2>One probability per hexagon and three-hour window</h2>
+<div class="row" style="flex:1">
+<div class="card rise"><p class="num">2,411</p><h3>H3 cells</h3><p>Greater London on an H3 resolution-8 grid, about 0.74 km² each.</p></div>
+<div class="card rise d1"><p class="num">7.06 M</p><h3>cell-windows a year</h3><p>8 three-hour windows a day; the target is at least one police-reported injury collision.</p></div>
+<div class="card rise d2"><p class="num">0.29%</p><h3>positive in 2024</h3><p>Extreme imbalance: accuracy is meaningless, so we rank with PR-AUC and Recall@k.</p></div>
+</div>
+<p class="lead">Only information available <b>before</b> the window starts is used, so the score can be computed in advance.</p>
+
+</section>
+
+<section id="data">
+<p class="eyebrow">Data and features</p>
+<h2>Five open data groups, 55 features</h2>
+<table>
+<tr><th>Group</th><th>Source</th><th>Examples</th></tr>
+<tr><td><b>Accident history</b></td><td>STATS19, DfT (2017–2025)</td><td>Decayed collision intensity, same-slot rate, spatial lags</td></tr>
+<tr><td><b>Traffic exposure</b></td><td>DfT AADF counts, TRA0307 profile</td><td>Vehicle-km per window, HGV and motorcycle share</td></tr>
+<tr><td><b>Weather</b></td><td>Open-Meteo, 28 grid points</td><td>Precipitation, snowfall, temperature, wind, rain in last 24 h</td></tr>
+<tr><td><b>Time and calendar</b></td><td>Calendar, NOAA solar position</td><td>Window of day, weekday, bank holidays, darkness, COVID rules</td></tr>
+<tr><td><b>Road and places</b></td><td>OpenStreetMap (Geofabrik)</td><td>Road km by class, junctions, crossings, bus stops, pubs, 20 mph share</td></tr>
+</table>
+<p class="foot">Fully automated pipeline: scripts download, align and store everything in a 12 GB feature store.</p>
+
+</section>
+
+<section id="method">
+<p class="eyebrow">Method</p>
+<h2>From raw data to a calibrated, explained score</h2>
+<div class="steps" style="flex:1">
+<div class="step rise"><h3>Split by time</h3><p>Train 2018–2022, tune on 2023, test once on 2024, extra check on 2025.</p></div>
+<div class="step rise d1"><h3>Subsample</h3><p>Keep all collision windows and 5% of the others; prior correction undoes the bias.</p></div>
+<div class="step hl rise d2"><h3>LightGBM</h3><p>Tuned with Optuna on validation PR-AUC; compared with five baselines.</p></div>
+<div class="step rise d3"><h3>Calibrate</h3><p>Isotonic regression on 2023 turns scores into real probabilities.</p></div>
+<div class="step rise d4"><h3>Explain</h3><p>TreeSHAP per feature and per feature group, for every prediction.</p></div>
+</div>
+<p class="lead">Baselines: B0 historical rate · B1 logistic regression · B2 random forest · B3 MLP · B4 XGBoost</p>
+
+</section>
+
+<section id="results">
+<p class="eyebrow">E1 · Test year 2024, all 7.06 million cell-windows</p>
+<h2>Gradient boosting ranks risk best</h2>
+<table>
+<tr><th>Model</th><th class="r">PR-AUC</th><th class="r">ROC-AUC</th><th class="r">Recall@5%</th><th class="r">Recall@10%</th></tr>
+<tr><td>B0 Historical rate</td><td class="r">0.0115</td><td class="r">0.789</td><td class="r">26.1%</td><td class="r">40.4%</td></tr>
+<tr><td>B1 Logistic regression</td><td class="r">0.0134</td><td class="r">0.817</td><td class="r">28.3%</td><td class="r">45.0%</td></tr>
+<tr><td>B2 Random forest</td><td class="r">0.0138</td><td class="r">0.819</td><td class="r">28.6%</td><td class="r">44.8%</td></tr>
+<tr><td>B3 MLP</td><td class="r">0.0139</td><td class="r">0.821</td><td class="r">29.0%</td><td class="r">45.3%</td></tr>
+<tr><td>B4 XGBoost</td><td class="r">0.0140</td><td class="r">0.822</td><td class="r">29.2%</td><td class="r">45.5%</td></tr>
+<tr class="win"><td>LightGBM (proposed)</td><td class="r">0.0140</td><td class="r">0.822</td><td class="r">29.2%</td><td class="r">45.6%</td></tr>
+</table>
+<p class="lead">PR-AUC is <b>4.8×</b> the positive rate and <b>22% above</b> the historical baseline. LightGBM and XGBoost are tied within the bootstrap interval. Same performance on 2025 (PR-AUC 0.0141).</p>
+
+</section>
+
+<section id="findings">
+<p class="eyebrow">E2–E8 · What the experiments show</p>
+<h2>Design choices, tested one at a time</h2>
+<div class="row">
+<div class="card rise"><span class="chip">E3 Ablation</span><h3>Groups overlap</h3><p>Time and history matter most; history alone drops PR-AUC from 0.0145 to 0.0114.</p></div>
+<div class="card rise d1"><span class="chip">E5 Validation</span><h3>Honest splits</h3><p>Unseen areas: −3% only. A random split looks 10% better than reality.</p></div>
+<div class="card rise d2"><span class="chip">E2 Leakage</span><h3>Police attributes leak</h3><p>Adding scene attributes gives PR-AUC 1.0, impossible before a crash.</p></div>
+</div>
+<div class="row">
+<div class="card rise d2"><span class="chip">E4 · E6</span><h3>Robust</h3><p>Weighting or focal loss change nothing; weather from earlier windows is enough.</p></div>
+<div class="card rise d3"><span class="chip">E7 Calibration</span><h3>Real probabilities</h3><p>Expected calibration error falls from 0.092 to 0.0001.</p></div>
+<div class="card rise d4"><span class="chip">E8 SHAP</span><h3>Top drivers</h3><p>Past-year collision intensity, time-of-day traffic, window of day, crossings and junctions.</p></div>
+</div>
+
+</section>
+
+<section id="app">
+<p class="eyebrow">Interactive risk map</p>
+<h2>A usable tool, not only a model</h2>
+<img class="mapimg" src="figures_riskmap.png" alt="Two maps of Greater London: predicted risk for one afternoon window with observed collisions, and mean predicted risk in 2024, highest in central London and along main roads">
+<p class="lead">Pick any date and window of 2024, compare predictions with real collisions, highlight the top-5% alert cells and click a cell for its SHAP explanation. Static web app in <b>docs/app</b>.</p>
+
+</section>
+
+<section id="close" class="dark" style="justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:28px">
+<p class="eyebrow">Conclusion</p>
+<h2 style="width:1500px">Flag 5% of places and times, catch 29% of collision windows</h2>
+<p class="lead" style="width:1450px">An open, leakage-free and calibrated risk model for London that explains every prediction and beats naive, linear and random-forest baselines.</p>
+</div>
+<div class="row">
+<div style="flex:1;display:flex;flex-direction:column;gap:10px"><h3>Limits</h3><p>Low absolute precision; annual traffic counts; observed weather instead of forecasts.</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px"><h3>Next</h3><p>Forecast weather, hourly traffic, severity and vulnerable road users, other UK cities.</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px"><h3>Everything open</h3><p>Code, paper, results and map in our GitHub repository. Thank you!</p></div>
+</div>
+
+</section>
+
+</div></div>
+<div class="bar"><button id="prev">&#8592; Previous</button><span id="pos"></span><button id="next">Next &#8594;</button></div>
+<script>
+{
+const s=[...document.querySelectorAll('.deck section')];let i=Math.max(0,Math.min(s.length-1,(parseInt(location.hash.slice(1))||1)-1));
+const deck=document.getElementById('deck');
+function fit(){const k=Math.min(innerWidth/1920,(innerHeight-50)/1080);deck.style.transform='scale('+k+')';}
+function show(){s.forEach((x,j)=>x.classList.toggle('on',j===i));document.getElementById('pos').textContent=(i+1)+' / '+s.length;history.replaceState(null,'','#'+(i+1));}
+document.getElementById('prev').onclick=()=>{if(i>0){i--;show();}};document.getElementById('next').onclick=()=>{if(i<s.length-1){i++;show();}};
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)&&i<s.length-1){i++;show();}if(['ArrowLeft','PageUp'].includes(e.key)&&i>0){i--;show();}});
+addEventListener('resize',fit);fit();show();
+}
+</script></body></html>
