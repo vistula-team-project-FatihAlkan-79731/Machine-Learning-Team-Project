@@ -263,7 +263,7 @@ const WHY = { hist: "many collisions happened here in the past", traffic: "a lot
   road: "it has busy streets with junctions, crossings, bus stops and shops" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const V = "?v=4"; // bump when the data files change, so browsers do not use old copies
+const V = "?v=5"; // bump when the data files change, so browsers do not use old copies
 let META, CELLS, RISK, SHAP = {}, OBS = new Set(), LUT = new Float64Array(256), AVG = 0;
 let map, polys = [], obsLayer, nameLayer, selected = null, playing = null, win = 5;
 
@@ -305,7 +305,11 @@ function buildControls() {
 
 function initMap(boroughs) {
   map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 });
-  map.fitBounds(L.latLngBounds(CELLS.map(c => [c.lat, c.lng])), { padding: [10, 10] });
+  const londonBounds = L.latLngBounds(CELLS.map(c => [c.lat, c.lng]));
+  map.setView([51.49, -0.11], 10);
+  const fit = () => { map.invalidateSize(); map.fitBounds(londonBounds, { padding: [10, 10] }); };
+  setTimeout(fit, 0); setTimeout(fit, 400);
+  map.setMaxBounds(londonBounds.pad(0.6)); map.setMinZoom(9);
   map.on("zoomend", () => { if (nameLayer) { if ($("showNames").checked && map.getZoom() >= 10.5) nameLayer.addTo(map); else nameLayer.remove(); } });
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors", maxZoom: 19 }).addTo(map);
   CELLS.forEach((c, i) => {
