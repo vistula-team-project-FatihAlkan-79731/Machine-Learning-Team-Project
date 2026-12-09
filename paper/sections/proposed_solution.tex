@@ -81,7 +81,7 @@ The overall workflow of the proposed system is illustrated in \cref{fig:architec
 
 \begin{figure*}[t]
 \centering
-\input{figures/fig_architecture}
+\includegraphics{figures/fig_architecture.pdf}% TikZ source: figures/fig_architecture.tex
 \caption{High-level architecture of the proposed Urban Accident Risk Prediction System. Solid arrows show the main data flow; the dashed loop shows hyperparameter optimisation against the validation year.}
 \label{fig:architecture}
 \Description{Flow diagram of eleven stages from five open data sources through alignment, preprocessing, exploratory analysis, feature engineering, chronological split, model training with hyperparameter optimisation, calibration and evaluation to risk maps and explanations.}
@@ -163,7 +163,7 @@ The preprocessing pipeline is shown in \cref{fig:preprocessing}, and its steps a
 
 \begin{figure*}[t]
 \centering
-\input{figures/fig_preprocessing}
+\includegraphics{figures/fig_preprocessing.pdf}% TikZ source: figures/fig_preprocessing.tex
 \caption{Proposed data preprocessing pipeline. Each source is cleaned and aggregated to the common cell-window key before the join. Subsampling and scaling are applied only after the chronological split.}
 \label{fig:preprocessing}
 \Description{Five parallel lanes clean and aggregate STATS19, weather, traffic count, OpenStreetMap and calendar data, which are joined on the cell-window key and then passed through history features, chronological split, negative subsampling and scaling into model-ready tables.}
@@ -245,7 +245,7 @@ Two expanding-window backtests (train up to 2020, evaluate on 2021; train up to 
 
 \begin{figure*}[t]
 \centering
-\input{figures/fig_training}
+\includegraphics{figures/fig_training.pdf}% TikZ source: figures/fig_training.tex
 \caption{Proposed training and evaluation workflow. Each row is one train/evaluate cycle over the study years. The test year (2024) is evaluated only once by the final configuration.}
 \label{fig:training}
 \Description{Timeline grid of the years 2018 to 2024 showing two backtests, the main run with training 2018 to 2022, validation 2023 and test 2024, a sensitivity run excluding 2020 and 2021, and a spatial block check.}
@@ -289,7 +289,7 @@ In addition to the system architecture (\cref{fig:architecture}), the preprocess
 
 \begin{figure*}[t]
 \centering
-\input{figures/fig_model}
+\includegraphics{figures/fig_model.pdf}% TikZ source: figures/fig_model.tex
 \caption{Proposed prediction framework. The LightGBM ensemble produces a raw score that is converted to a probability, corrected for negative subsampling and calibrated. TreeSHAP decomposes each prediction into contributions of the input features.}
 \label{fig:model}
 \Description{Five feature groups form a feature vector that enters a LightGBM ensemble of trees; the summed score passes through a sigmoid, prior correction and isotonic calibration to give a calibrated risk, which produces a risk map, a top-k list and TreeSHAP explanations.}
