@@ -5,7 +5,7 @@
 *Read-only link to our paper on Overleaf, in the ACM conference proceedings format. The same paper is
 also available here as a [PDF](paper/Urban_Accident_Risk_Paper.pdf).*
 
-**🗺️ Interactive risk map:** [`docs/app/`](docs/app/) — a browser app that shows the predicted risk for
+**🗺️ Interactive risk map:** [https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Project/app/](https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Project/app/) (source in [`docs/app/`](docs/app/)) — a browser app that shows the predicted risk for
 every cell and three-hour window of 2024 (see [Interactive risk map](#interactive-risk-map)).
 
 A machine learning system that predicts the risk of road traffic accidents in urban areas using
@@ -165,8 +165,7 @@ once after all choices were fixed on 2023. 2025 is an additional out-of-time yea
 * click a cell for its rank, road and traffic profile and a TreeSHAP explanation.
 
 Run it locally with `cd docs/app && python -m http.server 8000` and open http://localhost:8000.
-With GitHub Pages enabled (Settings → Pages → branch `main`, folder `/docs`) it is available at
-`https://<owner>.github.io/Machine-Learning-Team-Project/app/`.
+It is published with GitHub Pages at https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Project/app/.
 
 ---
 
