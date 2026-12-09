@@ -262,6 +262,7 @@ const WHY = { hist: "many collisions happened here in the past", traffic: "a lot
   road: "it has busy streets with junctions, crossings, bus stops and shops" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const V = "?v=3"; // bump when the data files change, so browsers do not use old copies
 let META, CELLS, RISK, SHAP = {}, OBS = new Set(), LUT = new Float64Array(256), AVG = 0;
 let map, polys = [], obsLayer, nameLayer, selected = null, playing = null, win = 5;
 
@@ -282,10 +283,10 @@ async function loadRisk(url) {
 
 async function load() {
   const [meta, cells, risk, obs, shap, boroughs] = await Promise.all([
-    fetch("data/meta.json").then(r => r.json()), fetch("data/cells.json").then(r => r.json()),
-    loadRisk("data/risk_2024.png"), fetch("data/collisions_2024.json").then(r => r.json()),
-    fetch("data/shap_top.json").then(r => r.json()).catch(() => ({})),
-    fetch("data/boroughs.json").then(r => r.json()).catch(() => null)]);
+    fetch("data/meta.json" + V).then(r => r.json()), fetch("data/cells.json" + V).then(r => r.json()),
+    loadRisk("data/risk_2024.png" + V), fetch("data/collisions_2024.json" + V).then(r => r.json()),
+    fetch("data/shap_top.json" + V).then(r => r.json()).catch(() => ({})),
+    fetch("data/boroughs.json" + V).then(r => r.json()).catch(() => null)]);
   META = meta; CELLS = cells; RISK = risk; SHAP = shap; obs.forEach(k => OBS.add(k));
   for (let q = 1; q < 256; q++) LUT[q] = Math.pow(10, META.q_lo + (q / 255) * (META.q_hi - META.q_lo));
   const hist = new Float64Array(256); for (let i = 0; i < RISK.length; i++) hist[RISK[i]]++;
