@@ -21,6 +21,20 @@ be ranked into risk maps and priority lists.
 
 ---
 
+## Final submission — timeline
+
+Following the instructor's schedule (e-mail of 8 December 2026):
+
+| Step | Deadline | What | Where | Status |
+|------|----------|------|-------|--------|
+| 1 | by 31 Dec 2026 | Implementation, testing and experiments; paper sections Literature Review, Gap Analysis, Proposed Solution, Implementation, Results | [Code](https://github.com/vistula-team-project-FatihAlkan-79731/Machine-Learning-Team-Project) · [Results](results/) · [Paper PDF](paper/Urban_Accident_Risk_Paper.pdf) · [Risk map](https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Project/app/) | ✅ Done |
+| 2 | 1–11 Jan 2027 | Paper sections Abstract, Introduction, Future Work, Conclusion, Acknowledgements, References | [Overleaf](https://www.overleaf.com/project/6b060c04e2ca21afb91b3d88/share#e13afaa6995383fe55032fde3958ebc94222bf5a139b3d31) · [Paper source](paper/) | ✅ Done |
+| 3 | 11–13 Jan 2027 (labs) | Show the completed project and results on GitHub and the completed paper on Overleaf | [GitHub](https://github.com/vistula-team-project-FatihAlkan-79731/Machine-Learning-Team-Project) · [Overleaf](https://www.overleaf.com/project/6b060c04e2ca21afb91b3d88/share#e13afaa6995383fe55032fde3958ebc94222bf5a139b3d31) | Ready |
+| 4 | before the exam | Each member uploads individually: ZIP of the project, ZIP of the Overleaf project, PDF of the paper | [Project ZIP](https://github.com/vistula-team-project-FatihAlkan-79731/Machine-Learning-Team-Project/archive/refs/heads/main.zip) · [Overleaf ZIP](paper/Urban_Accident_Risk_Overleaf.zip) · [Paper PDF](paper/Urban_Accident_Risk_Paper.pdf) | Each member |
+| 5 | 14 Jan 2027, 19:00–20:55, MS Teams | Final exam: 5-minute group presentation, all five members attend | [Presentation](https://vistula-team-project-fatihalkan-79731.github.io/Machine-Learning-Team-Project/presentation/) · [PDF](presentations/final/Final_Presentation.pdf) · [Speaker notes](presentations/final/speaker_notes.md) | Ready |
+
+---
+
 ## Team
 
 | Name | Student ID |
